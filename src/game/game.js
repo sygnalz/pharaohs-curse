@@ -29,6 +29,12 @@ import { updateCamera } from './camera.js';
 import { createFrameBuilder, emitAmbient } from './frame.js';
 import { createHudStateBuilder } from './hudstate.js';
 import { startCutscene, updateCutscene } from './cutscene.js';
+import { WEAPONS, FLOORS as FLOOR_COUNT } from './tuning.js';
+import { pharaohFor, PHARAOHS } from './pharaohs.js';
+import { spawnEnemy } from './enemies/index.js';
+import { createBoss } from './boss.js';
+import { killEnemy } from './combat.js';
+import { freeSpotNear } from './grid.js';
 
 const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 
@@ -39,6 +45,7 @@ const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 export function createGame({ renderer, models, input, hud, audio, menu = false }) {
   const g = createContext({ renderer, models, input, hud, audio });
   g.menu = menu;
+  g.dev = { open: false, god: false }; // dev panel (ui/devpanel.js)
   const frameBuilder = createFrameBuilder();
   const hudBuilder = createHudStateBuilder();
 
@@ -230,6 +237,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
 
   function update(rawDt) {
     const dt = Number.isFinite(rawDt) ? Math.min(0.05, Math.max(0, rawDt)) : 0;
+    if (g.dev.open) return; // the dev panel freezes the game while it is up
     g.worldTime += dt;
     g.screenTime += dt;
     if (input.anyKey) audio?.unlock?.(); // cheap; browsers need a gesture
@@ -284,9 +292,88 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     else audio?.setListener?.(g.camera.x, g.camera.z);
   }
 
+  // ---------------- dev panel actions ----------------
+  const inRun = () => !!(g.player && g.floor && g.screen !== 'title' && g.screen !== 'dead' && g.screen !== 'victory');
+  function ensureRun() {
+    if (g.screen === 'cutscene') { g.cutscene = null; }
+    if (!inRun()) newRun();
+  }
+  /** Leave any cutscene / stairs fade and land on a floor of the current pyramid. */
+  function jumpTo(index) {
+    g.cutscene = null;
+    g.transition = null;
+    g.boss = null;
+    g.victoryT = 0;
+    g.dying = 0;
+    g.fx.desat = 0;
+    if (g.player) { g.player.dead = false; if (g.player.hp <= 0) g.player.hp = g.player.maxHp; }
+    startFloor(index);
+  }
+  function nearPlayer(r = 3) {
+    const p = g.player;
+    return freeSpotNear(g, p.x, p.z, r);
+  }
+  const dev = {
+    info: () => ({
+      screen: g.screen, pyramid: g.pyramid, ruler: pharaohFor(g.pyramid).name, floor: g.floorIndex,
+      gold: g.save ? g.save.gold : 0, weapon: inRun() ? g.player.weapon : g.save?.equipped,
+      owned: g.save ? g.save.owned.slice() : [], god: g.dev.god, inRun: inRun(),
+      enemies: g.enemies.filter((e) => !e.dead).length,
+    }),
+    setOpen: (on) => { g.dev.open = !!on; },
+    addGold: (n) => { if (!g.save) return; g.save.gold = Math.max(0, Math.floor(g.save.gold + n)); persist(g); },
+    setGold: (n) => { if (!g.save) return; g.save.gold = Math.max(0, Math.floor(n) || 0); persist(g); },
+    giveWeapon: (id) => {
+      if (!WEAPONS[id] || !g.save) return false;
+      if (!g.save.owned.includes(id)) g.save.owned.push(id);
+      g.save.equipped = id;
+      if (g.player) { g.player.weapon = id; g.player.hatchet = null; }
+      persist(g);
+      return true;
+    },
+    gotoFloor: (i) => {
+      i = Math.max(0, Math.min(FLOOR_COUNT - 1, i | 0));
+      ensureRun();
+      jumpTo(i);
+      message(g, `Dev: floor ${i + 1}.`);
+    },
+    setPyramid: (n) => {
+      n = Math.max(1, n | 0);
+      ensureRun();
+      setPyramid(g, n);
+      g.runSeed = randomSeed(); // a fresh layout in the new pyramid's colours
+      const at = Math.min(g.floorIndex || 0, FLOOR_COUNT - 1);
+      jumpTo(at);
+      message(g, `Dev: Pyramid ${n}, the tomb of ${pharaohFor(n).name}.`);
+    },
+    spawn: (type, element) => {
+      ensureRun();
+      const s = nearPlayer(3.5);
+      const e = spawnEnemy(g, type, s.x, s.z, { awake: true, element });
+      if (e) g.particles.burst(s.x, 0.4, s.z, 16, 2.5, 0.8, 0.2, COLORS.sand, { a: 0.7, up: 1 });
+      return !!e;
+    },
+    spawnPharaoh: (key) => {
+      ensureRun();
+      // only one Pharaoh at a time: the new one replaces any other
+      if (g.boss) { const i = g.enemies.indexOf(g.boss); if (i >= 0) g.enemies.splice(i, 1); g.boss = null; }
+      const s = nearPlayer(4.5);
+      createBoss(g, s.x, s.z, key || pharaohFor(g.pyramid), { awake: true });
+      return true;
+    },
+    heal: () => { const p = g.player; if (!p) return; p.hp = p.maxHp; p.oil = p.maxOil; p.stamina = p.maxStamina; },
+    giveKey: () => { if (g.player) { g.player.hasKey = true; message(g, 'Dev: you hold the scarab key.'); } },
+    revealMap: () => { if (g.explored) g.explored.fill(1); },
+    killAll: () => { let n = 0; for (const e of g.enemies) if (!e.dead && !e.isBoss) { killEnemy(g, e); n++; } return n; },
+    defeatPharaoh: () => { const b = g.boss; if (b && b.state !== 'gone' && b.state !== 'dying') { b.hittable = true; b.hp = 0; killEnemy(g, b); return true; } return false; },
+    toggleGod: () => (g.dev.god = !g.dev.god),
+    pharaohs: () => PHARAOHS.map((p) => ({ key: p.key, name: p.name, epithet: p.epithet, twist: p.twist })),
+  };
+
   enterTitle();
 
   return {
+    dev,
     update,
     // menu actions (ui/menu.js)
     startRun: () => { if (g.screen === 'title' || g.screen === 'dead') { sfx(g, 'uiSelect'); newRun(); } },

@@ -11,6 +11,7 @@ import { CELL, cellCenter, toCell } from './grid.js';
 import { createPlayer, placePlayer } from './player.js';
 import { spawnFloorEnemies } from './enemies/index.js';
 import { spawnBoss } from './boss.js';
+import { pyramidTheme } from './pharaohs.js';
 import { setupTraps } from './traps.js';
 import { setupPickups } from './pickups.js';
 import { setupPots } from './pots.js';
@@ -25,7 +26,7 @@ const DOOR_OPEN_TIME = 1.3;
 
 export function loadFloor(g, index) {
   unloadFloorMeshes(g);
-  const floor = generateFloor(g.runSeed, index);
+  const floor = generateFloor(g.runSeed, index, pyramidTheme(g.pyramid || 1, index));
   g.floor = floor;
   g.floorIndex = index;
   g.floorTime = 0;

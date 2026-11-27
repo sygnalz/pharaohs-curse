@@ -438,23 +438,24 @@ function transformLayout(ctx, flipX, flipZ, transpose) {
 
 const MAX_ATTEMPTS = 8;
 
-export function generateFloor(runSeed, floorIndex) {
+/** theme (optional): the colour theme to use instead of the default for this floor. */
+export function generateFloor(runSeed, floorIndex, theme = null) {
   // A layout is rejected (and re-rolled deterministically) if a hall ended up
   // on the only route to the door; the last attempts skip halls entirely.
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const f = buildFloor(runSeed, floorIndex, attempt, attempt < MAX_ATTEMPTS - 2);
+    const f = buildFloor(runSeed, floorIndex, attempt, attempt < MAX_ATTEMPTS - 2, theme);
     if (f) return f;
   }
   throw new Error(`generateFloor: no valid layout for seed ${runSeed} floor ${floorIndex}`);
 }
 
-function buildFloor(runSeed, floorIndex, attempt, allowHalls) {
+function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
   const seed = deriveSeed(runSeed, floorIndex);
   const rng = new Rng(attempt ? deriveSeed(seed, 100 + attempt) : seed);
   const N = SIZES[Math.min(floorIndex, SIZES.length - 1)];
   const ctx = makeCtx(N, rng, floorIndex);
   const isBoss = floorIndex === BOSS_FLOOR;
-  const theme = THEMES[Math.min(floorIndex, THEMES.length - 1)];
+  const theme = themeIn || THEMES[Math.min(floorIndex, THEMES.length - 1)];
 
   // --- 1. Rooms -----------------------------------------------------------
   let startRoom, sealedRoom;

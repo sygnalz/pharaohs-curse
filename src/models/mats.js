@@ -31,6 +31,15 @@ export const MAT = {
   potPaint: make({ color: [0.1, 0.24, 0.5], roughness: 0.7 }),
   // Heart pickup: glowing red charm and its additive halo.
   heartGlow: make({ color: [0.8, 0.08, 0.06], roughness: 0.3, emissive: [2.2, 0.16, 0.1] }),
+  // Pharaoh regalia: headdress stripes and crowns.
+  carnelian: make({ color: [0.62, 0.12, 0.06], roughness: 0.32 }),
+  turquoise: make({ color: [0.1, 0.55, 0.5], roughness: 0.3 }),
+  amethyst: make({ color: [0.38, 0.12, 0.5], roughness: 0.3 }),
+  obsidian: make({ color: [0.05, 0.05, 0.07], roughness: 0.25 }),
+  linen: make({ color: [0.92, 0.9, 0.84], roughness: 0.8 }),
+  hedjet: make({ color: [0.9, 0.88, 0.82], roughness: 0.55 }),
+  deshret: make({ color: [0.62, 0.1, 0.08], roughness: 0.55 }),
+  khepresh: make({ color: [0.07, 0.16, 0.6], roughness: 0.35 }),
   heartHalo: make({ roughness: 1, emissive: [2.8, 0.7, 0.35], blend: 'add', pulse: 0.5 }),
 };
 
@@ -42,3 +51,20 @@ export const ORB_MATS = {
   storm: MAT.spiritStorm,
   curse: MAT.curseAdd,
 };
+
+/**
+ * Per-pharaoh glow materials: the additive aura / staff / orb glow and the
+ * emissive eyes. Also registers the orb colour as ORB_MATS['curse_<key>'].
+ * glow = null keeps the classic green curse.
+ */
+const glowCache = new Map();
+export function pharaohGlow(key, glow) {
+  let g = glowCache.get(key);
+  if (g) return g;
+  g = glow
+    ? { add: make({ roughness: 1, emissive: glow.map((c) => c * 0.95), blend: 'add', pulse: 0.5 }), eye: make({ roughness: 1, emissive: glow.map((c) => c * 1.1) }) }
+    : { add: MAT.curseAdd, eye: MAT.cursedGlow };
+  ORB_MATS['curse_' + key] = g.add;
+  glowCache.set(key, g);
+  return g;
+}

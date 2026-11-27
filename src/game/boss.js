@@ -16,16 +16,28 @@ import { COLORS } from './particles.js';
 import { highlightDraws } from './player.js';
 import { cellCenter, toCell, inRoom, freeSpotNear } from './grid.js';
 
-export const BOSS_NAME = 'Pharaoh Akhenmose';
+import { pharaohFor, pharaohByKey } from './pharaohs.js';
+
+export const BOSS_NAME = 'The Pharaoh'; // fallback; each pyramid has its own (pharaohs.js)
 const SUMMON_CAP = 10;
 const ELEMENTS = ['fire', 'water', 'sand', 'storm'];
 
 export function spawnBoss(g) {
   const b = g.floor.boss;
   if (!b) { g.boss = null; return; }
-  const e = makeEnemy(g, 'pharaoh', cellCenter(b.gx), cellCenter(b.gz), { hp: BOSS.hp, radius: BOSS.radius, score: 0 }, {
+  createBoss(g, cellCenter(b.gx), cellCenter(b.gz), pharaohFor(g.pyramid || 1));
+}
+
+/** The Pharaoh of a pyramid (or any ruler, from the dev panel) at x, z. */
+export function createBoss(g, x, z, ruler, { awake = false } = {}) {
+  ruler = typeof ruler === 'string' ? pharaohByKey(ruler) : ruler || pharaohFor(g.pyramid || 1);
+  const mods = ruler.mods || {};
+  const e = makeEnemy(g, 'pharaoh', x, z, { hp: BOSS.hp * (mods.hpMul || 1), radius: BOSS.radius, score: 0 }, {
     isBoss: true, hittable: false, knockScale: 0.08, phase: 1, attackCd: 2, summonT: BOSS.summonEvery * 0.6,
-    name: BOSS_NAME, glow: 0, spin: 0,
+    name: ruler.name, ruler, mods, glow: 0, spin: 0, shockT: 0,
+    col: ruler.particle, orbElement: 'curse_' + ruler.key, model: 'pharaoh_' + ruler.key,
+    // later pyramids: attacks come a little faster
+    cdPyr: Math.max(0.7, 1 - BOSS.repeatCdStep * ((g.pyramid || 1) - 1)),
   });
   e.facing = 0;
   setState(e, 'dormant');
@@ -33,6 +45,8 @@ export function spawnBoss(g) {
   g.enemies.push(e);
   g.boss = e;
   g.sandstorm = 0;
+  if (awake) wake(g, e);
+  return e;
 }
 
 function playerInChamber(g) {
@@ -72,8 +86,8 @@ export function updateBoss(g, dt) {
     e.invuln = 1.2;
     shake(g, 0.7);
     sfx(g, 'bossRoar', e.x, e.z);
-    g.particles.burst(e.x, 1.5, e.z, 40, 6, 1, 0.12, e.phase === 3 ? COLORS.sand : COLORS.curse, { up: 0.6 });
-    message(g, e.phase === 2 ? 'The Pharaoh calls upon the curse!' : 'A sandstorm howls through the tomb!');
+    g.particles.burst(e.x, 1.5, e.z, 40, 6, 1, 0.12, e.phase === 3 ? COLORS.sand : e.col, { up: 0.6 });
+    message(g, e.phase === 2 ? `${e.name} calls upon the curse!` : 'A sandstorm howls through the tomb!');
     if (e.phase === 3) g.sandstorm = 0.001;
     setState(e, 'walk');
     e.attack = 0;
@@ -81,20 +95,22 @@ export function updateBoss(g, dt) {
   if (g.sandstorm > 0) g.sandstorm = Math.min(1, g.sandstorm + dt * 0.5);
 
   const ph = e.phase - 1;
-  const cdScale = BOSS.cooldownScale[ph];
+  const cdScale = BOSS.cooldownScale[ph] * (e.mods.cdMul || 1) * e.cdPyr;
   if (p.dead) { slowDown(e, dt); moveEnemy(g, e, dt); return; }
 
   switch (e.state) {
     case 'walk': {
       e.attack = 0;
-      if (e.dist > BOSS.slamRange * 0.9) steerTo(g, e, p.x, p.z, BOSS.speed[ph], dt, 3);
+      if (e.dist > BOSS.slamRange * 0.9) steerTo(g, e, p.x, p.z, BOSS.speed[ph] * (e.mods.speedMul || 1), dt, 3);
       else slowDown(e, dt, 5);
       faceVelocity(e, dt, 4);
       if (e.dist < 4) facePlayer(g, e, dt, 4);
       e.summonT -= dt;
       if (e.summonT <= 0) { setState(e, 'summon'); e.summonT = BOSS.summonEvery * (e.phase === 3 ? 0.85 : 1); break; }
       if (e.attackCd <= 0) {
-        if (e.phase >= 2 && (e.dist > 4.5 || g.rng.next() < 0.4)) startOrbs(g, e);
+        const r = g.rng.next();
+        if (e.phase >= 2 && r < 0.3) startRain(g, e);
+        else if (e.dist > 4.5 || r < 0.55) startOrbs(g, e);
         else startSlam(g, e);
       }
       break;
@@ -104,9 +120,10 @@ export function updateBoss(g, dt) {
       e.attack = Math.min(0.6, (e.stateT / BOSS.slamTelegraph) * 0.6);
       if (e.stateT >= BOSS.slamTelegraph) {
         // impact: the strike (already queued) resolves now; add a travelling shockwave
-        spawnRing(g, { x: e.slamX, z: e.slamZ, speed: BOSS.shockSpeed, maxR: BOSS.shockMax, thick: 0.5, damage: 1, color: COLORS.sand, y: 0.15 });
+        spawnRing(g, { x: e.slamX, z: e.slamZ, speed: BOSS.shockSpeed, maxR: BOSS.shockMax * (e.mods.slamMul || 1), thick: 0.5, damage: 1, color: COLORS.sand, y: 0.15 });
+        if ((e.mods.shockRings || 1) > 1) { e.shockT = BOSS.shockGap; e.shockX = e.slamX; e.shockZ = e.slamZ; }
         g.particles.burst(e.slamX, 0.2, e.slamZ, 26, 5, 0.8, 0.18, COLORS.sand, { a: 0.7, up: 0.6 });
-        lightFlash(g, e.slamX, 1, e.slamZ, COLORS.curse, 3, 6, 0.3);
+        lightFlash(g, e.slamX, 1, e.slamZ, e.col, 3, 6, 0.3);
         shake(g, 0.6);
         sfx(g, 'hit', e.slamX, e.slamZ, 1.2, 0.6);
         setState(e, 'recover');
@@ -116,9 +133,9 @@ export function updateBoss(g, dt) {
     case 'orbWind': {
       slowDown(e, dt, 8);
       e.attack = Math.min(1, e.stateT / BOSS.orbTelegraph);
-      const n = BOSS.orbs[ph];
+      const n = orbCount(e, ph);
       // orbs gather in a ring around the Pharaoh before they fly
-      g.particles.ring(e.x, 1.4 + e.attack * 0.6, e.z, 1.3 - e.attack * 0.3, n, 0.18 + e.attack * 0.1, COLORS.curse, 0.5 + e.attack * 0.5, e.stateT);
+      g.particles.ring(e.x, 1.4 + e.attack * 0.6, e.z, 1.3 - e.attack * 0.3, n, 0.18 + e.attack * 0.1, e.col, 0.5 + e.attack * 0.5, e.stateT);
       if (e.stateT >= BOSS.orbTelegraph) {
         fireOrbRing(g, e, n, 0);
         if (e.phase === 3) e.secondWave = 0.35; else e.secondWave = 0;
@@ -132,7 +149,7 @@ export function updateBoss(g, dt) {
       e.attack = Math.min(1, e.stateT / 0.9);
       if (Math.random() < 0.7) {
         const a = Math.random() * 6.28;
-        g.particles.spawn(e.x + Math.cos(a) * 2.5, 0.1, e.z + Math.sin(a) * 2.5, -Math.cos(a) * 2.5, 1.2, -Math.sin(a) * 2.5, 0.8, 0.12, 0.03, ...COLORS.curse, 1);
+        g.particles.spawn(e.x + Math.cos(a) * 2.5, 0.1, e.z + Math.sin(a) * 2.5, -Math.cos(a) * 2.5, 1.2, -Math.sin(a) * 2.5, 0.8, 0.12, 0.03, ...e.col, 1);
       }
       if (e.stateT >= 0.9) {
         summon(g, e);
@@ -144,12 +161,25 @@ export function updateBoss(g, dt) {
       e.attack = Math.max(0, e.attack - dt * 3);
       if (e.secondWave > 0) {
         e.secondWave -= dt;
-        if (e.secondWave <= 0) fireOrbRing(g, e, BOSS.orbs[ph], 0.5);
+        if (e.secondWave <= 0) fireOrbRing(g, e, orbCount(e, ph), 0.5);
       }
       if (e.stateT > 0.7 / (cdScale + 0.3)) setState(e, 'walk');
       break;
+    case 'rainWind':
+      slowDown(e, dt, 8);
+      e.attack = Math.min(1, e.stateT / 0.5);
+      if (e.stateT >= 0.5) { setState(e, 'recover'); e.attackCd = (1.8 + g.rng.next() * 0.8) * cdScale; }
+      break;
     default:
       setState(e, 'walk');
+  }
+  // Khufu: the second shockwave of a slam
+  if (e.shockT > 0) {
+    e.shockT -= dt;
+    if (e.shockT <= 0) {
+      spawnRing(g, { x: e.shockX, z: e.shockZ, speed: BOSS.shockSpeed * 0.8, maxR: BOSS.shockMax, thick: 0.5, damage: 1, color: e.col, y: 0.15 });
+      shake(g, 0.3);
+    }
   }
 
   // touching the Pharaoh hurts
@@ -163,7 +193,7 @@ function wake(g, e) {
   sfx(g, 'bossRoar', e.x, e.z);
   shake(g, 0.9);
   flash(g, 0.3);
-  message(g, `${BOSS_NAME} awakens!`);
+  message(g, `${e.name}, ${e.ruler.epithet}, awakens!`);
   g.audio?.setMusic?.('boss', g.floorIndex);
   g.music = 'boss';
 }
@@ -178,6 +208,22 @@ function startSlam(g, e) {
   setState(e, 'slamWind');
 }
 
+const orbCount = (e, ph) => Math.round(BOSS.orbs[ph] * (e.mods.orbMul || 1));
+
+/** Curse rain: bolts called down on the player and around them. */
+function startRain(g, e) {
+  setState(e, 'rainWind');
+  const p = g.player, R = BOSS.rain;
+  const n = R.count + (e.mods.rain || 0) + (e.phase === 3 ? 1 : 0);
+  // lead the player a little so standing still isn't the only answer
+  const lx = p.x + (p.vx || 0) * 0.5, lz = p.z + (p.vz || 0) * 0.5;
+  for (let k = 0; k < n; k++) {
+    const a = g.rng.next() * Math.PI * 2, r = k === 0 ? 0 : R.spread * (0.4 + g.rng.next() * 0.6);
+    spawnStrike(g, { kind: 'lightning', x: lx + Math.cos(a) * r, z: lz + Math.sin(a) * r, delay: R.telegraph + k * 0.12, radius: R.radius, damage: 1, color: e.col });
+  }
+  sfx(g, 'bossSummon', e.x, e.z, 0.7, 1.7);
+}
+
 function startOrbs(g, e) {
   setState(e, 'orbWind');
   sfx(g, 'bossSummon', e.x, e.z, 0.6, 1.4);
@@ -187,7 +233,7 @@ function fireOrbRing(g, e, n, offset) {
   if (n <= 0) return;
   for (let k = 0; k < n; k++) {
     const a = ((k + offset) / n) * Math.PI * 2;
-    spawnShot(g, { kind: 'curse', element: 'curse', color: COLORS.curse, x: e.x + Math.sin(a) * 1.2, y: 1.2, z: e.z + Math.cos(a) * 1.2, vx: Math.sin(a) * BOSS.orbSpeed, vz: Math.cos(a) * BOSS.orbSpeed, radius: 0.28, damage: 1, life: 4 });
+    spawnShot(g, { kind: 'curse', element: e.orbElement || 'curse', color: e.col || COLORS.curse, x: e.x + Math.sin(a) * 1.2, y: 1.2, z: e.z + Math.cos(a) * 1.2, vx: Math.sin(a) * BOSS.orbSpeed, vz: Math.cos(a) * BOSS.orbSpeed, radius: 0.28, damage: 1, life: 4 });
   }
   sfx(g, 'spiritFire', e.x, e.z, 0.7, 0.7);
 }
@@ -205,6 +251,7 @@ function summon(g, e) {
   };
   spawnOne('mummy');
   spawnOne('mummy');
+  for (let k = 0; k < (e.mods.summonExtra || 0); k++) spawnOne(g.rng.next() < 0.5 ? 'mummy' : 'scarab');
   if (e.phase === 3) spawnOne('spirit', ELEMENTS[(g.rng.next() * 4) | 0]);
   if (e.phase === 3 && g.rng.next() < 0.5) spawnOne('spirit', ELEMENTS[(g.rng.next() * 4) | 0]);
   message(g, 'The dead rise to serve their king.', 'summon', 20);
@@ -221,7 +268,7 @@ function startDeath(g, e) {
   clearProjectiles(g);
   sfx(g, 'bossRoar', e.x, e.z, 1, 0.7);
   shake(g, 1);
-  message(g, 'The Pharaoh crumbles to dust!');
+  message(g, `${e.name} crumbles to dust!`);
   addScore(g, BOSS.score);
   addGold(g, GOLD.boss, e.x, e.z);
   persist(g);
@@ -259,7 +306,7 @@ export function drawBoss(g, out, takeMat, anim) {
   anim.state = e.state === 'dying' ? 'crumble' : e.state;
   anim.bossPhase = e.phase; // the model shows a stronger aura in phases 2 and 3
   const start = out.length;
-  g.models.draw('pharaoh', mat4FromTRS(takeMat(), e.x, e.y, e.z, e.facing + e.spin), anim, out);
+  g.models.draw(g.models.has && !g.models.has(e.model) ? 'pharaoh' : e.model, mat4FromTRS(takeMat(), e.x, e.y, e.z, e.facing + e.spin), anim, out);
   if (e.flash > 0 || e.invuln > 0) {
     const f = Math.max(e.flash, e.invuln > 0 ? 0.3 : 0);
     const tint = e.tint || (e.tint = [1, 1, 1]);
@@ -277,13 +324,13 @@ export function bossLights(g, push) {
     push(e.x, 2.5, e.z, COLORS.gold, 2 + k * 10, 6 + k * 26);
     return;
   }
-  push(e.x, 3.2, e.z, COLORS.curse, 0.6 + e.glow * 0.6 + e.attack * 1.5, 5);
+  push(e.x, 3.2, e.z, e.col, 0.6 + e.glow * 0.6 + e.attack * 1.5, 5);
 }
 
 export function bossHud(g) {
   const e = g.boss;
   if (!e || !e.awake || e.state === 'gone') return null;
-  return { name: BOSS_NAME, hp: Math.max(0, e.hp), maxHp: e.maxHp };
+  return { name: `Pharaoh ${e.name}`, hp: Math.max(0, e.hp), maxHp: e.maxHp };
 }
 
 // tiny helper so callers can ask whether the boss fight is over

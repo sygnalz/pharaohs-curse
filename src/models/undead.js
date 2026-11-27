@@ -1,6 +1,7 @@
 // Undead: the shambling mummy, the Pharaoh boss and the sarcophagus lid
 // sleeping mummies burst out of.
 
+import { MAT, pharaohGlow } from './mats.js';
 import { ModelDef, beam, tube, ellipsoid, polytube, zigzagRing, hash, xf, seg, easeIn, easeOut, easeInOut, gait, stage3 } from './rig.js';
 
 const W = [1, 1, 1];
@@ -319,17 +320,20 @@ export function buildMummy() {
 const ROBE = [0.16, 0.12, 0.2];
 const SKIN_DARK = [0.5, 0.38, 0.32];
 
-export function buildPharaoh() {
+export function buildPharaoh(key = 'tutankhamun', look = {}) {
   const m = new ModelDef('pharaoh', { radius: 0.9, height: 3.45 });
+  const G = pharaohGlow(key, look.glow || null);
+  const STR = MAT[look.stripe] || MAT.lapis;
+  const robeCol = look.robe || ROBE;
 
   // Robe (pivots at the waist so the hem can sway).
   const robe = m.part('robe', [0, 1.9, 0]);
-  robe.g('cloth').cylinder(0, 0, 0, 0.64, 0.46, 1.9, ROBE, null, 10);
+  robe.g('cloth').cylinder(0, 0, 0, 0.64, 0.46, 1.9, robeCol, null, 10);
   robe.g('gold').cylinder(0, 0, 0, 0.665, 0.645, 0.12, W, null, 10, false);
   robe.g('gold').cylinder(0, 1.76, 0, 0.49, 0.47, 0.15, W, null, 10);
   for (let k = 0; k < 6; k++) {
     const y = 1.66 - k * 0.15, r = 0.64 - 0.18 * (y / 1.9);
-    robe.g(k % 2 ? 'lapis' : 'gold').box(0, 0, 0, 0.26 + k * 0.03, 0.14, 0.05, W, xf(0, y, r + 0.005, -0.094));
+    robe.g(k % 2 ? STR : 'gold').box(0, 0, 0, 0.26 + k * 0.03, 0.14, 0.05, W, xf(0, y, r + 0.005, -0.094));
   }
   for (const s of [1, -1]) robe.g('gold').box(0.2 * s, 0.04, 0.56, 0.17, 0.08, 0.24, W);
 
@@ -337,33 +341,72 @@ export function buildPharaoh() {
   const torso = m.part('torso', [0, 1.9, 0]);
   torso.g('skin').cylinder(0, 1.84, 0, 0.42, 0.52, 0.72, SKIN_DARK, null, 10);
   torso.g('gold').cylinder(0, 2.42, 0, 0.66, 0.5, 0.1, W, null, 12);
-  torso.g('lapis').cylinder(0, 2.5, 0, 0.6, 0.44, 0.07, W, null, 12);
+  torso.g(STR).cylinder(0, 2.5, 0, 0.6, 0.44, 0.07, W, null, 12);
   torso.g('gold').cylinder(0, 2.56, 0, 0.52, 0.36, 0.06, W, null, 12);
-  torso.g('lapis').cylinder(0, 2.61, 0, 0.42, 0.26, 0.04, W, null, 12);
+  torso.g(STR).cylinder(0, 2.61, 0, 0.42, 0.26, 0.04, W, null, 12);
   for (const s of [1, -1]) ellipsoid(torso.g('skin'), [0.5 * s, 2.44, 0], [0.16, 0.15, 0.16], SKIN_DARK, null, 4, 6);
 
-  // Head: gold mask, striped nemes headdress, lappets, beard, uraeus.
+  // Head: face (gold mask or painted skin), crown or headdress, false beard, uraeus.
   const head = m.part('head', [0, 2.62, 0], 'torso');
   head.g('skin').cylinder(0, 2.58, 0, 0.13, 0.12, 0.22, SKIN_DARK, null, 6);
-  ellipsoid(head.g('gold'), [0, 2.93, 0.06], [0.2, 0.25, 0.19], W, null, 5, 8);
-  head.g('gold').box(0, 2.92, 0.2, 0.28, 0.32, 0.08, W);
+  const goldFace = look.face === 'gold';
+  const face = goldFace ? 'gold' : 'skin', fc = goldFace ? W : SKIN_DARK;
+  ellipsoid(head.g(face), [0, 2.93, 0.06], [0.2, 0.25, 0.19], fc, null, 5, 8);
+  head.g(face).box(0, 2.92, 0.2, 0.28, 0.32, 0.08, fc);
   for (const s of [1, -1]) {
-    head.g('lapis').box(0.075 * s, 2.97, 0.243, 0.1, 0.05, 0.02, W);
-    head.g('cursedGlow').box(0.075 * s, 2.97, 0.255, 0.06, 0.03, 0.02, W);
+    head.g(goldFace ? STR : 'basalt').box(0.075 * s, 2.97, 0.243, 0.1, 0.05, 0.02, W); // kohl
+    head.g(G.eye).box(0.075 * s, 2.97, 0.255, 0.06, 0.03, 0.02, W);
   }
-  head.g('gold').box(0, 2.89, 0.255, 0.04, 0.08, 0.04, W);
-  for (let k = 0; k < 3; k++) head.g(k % 2 ? 'gold' : 'lapis').box(0, 2.73 - k * 0.06, 0.21 + k * 0.01, 0.07, 0.065, 0.07, W);
-  for (let k = 0; k < 7; k++) {
-    const r0 = 0.34 - k * 0.02;
-    head.g(k % 2 ? 'lapis' : 'gold').cylinder(0, 2.8 + k * 0.065, -0.03, r0, r0 - 0.02, 0.065, W, null, 10, k === 6);
+  head.g(face).box(0, 2.89, 0.255, 0.04, 0.08, 0.04, fc);
+  for (let k = 0; k < 3; k++) head.g(k % 2 ? 'gold' : STR).box(0, 2.73 - k * 0.06, 0.21 + k * 0.01, 0.07, 0.065, 0.07, W);
+  const crown = look.crown || 'nemes';
+  if (crown === 'nemes' || crown === 'aten') {
+    // striped nemes headdress and its lappets
+    for (let k = 0; k < 7; k++) {
+      const r0 = 0.34 - k * 0.02;
+      head.g(k % 2 ? STR : 'gold').cylinder(0, 2.8 + k * 0.065, -0.03, r0, r0 - 0.02, 0.065, W, null, 10, k === 6);
+    }
+    for (let k = 0; k < 6; k++) {
+      const y = 2.86 - k * 0.08;
+      for (const s of [1, -1]) head.g(k % 2 ? STR : 'gold').box(0.28 * s, y, 0.06, 0.12 + k * 0.012, 0.078, 0.1, W);
+      head.g(k % 2 ? STR : 'gold').box(0, y - 0.02, -0.25, 0.3 - k * 0.02, 0.078, 0.08, W);
+    }
   }
-  for (let k = 0; k < 6; k++) {
-    const y = 2.86 - k * 0.08;
-    for (const s of [1, -1]) head.g(k % 2 ? 'lapis' : 'gold').box(0.28 * s, y, 0.06, 0.12 + k * 0.012, 0.078, 0.1, W);
-    head.g(k % 2 ? 'lapis' : 'gold').box(0, y - 0.02, -0.25, 0.3 - k * 0.02, 0.078, 0.08, W);
+  if (crown === 'aten') {
+    // the sun disc of the Aten between two tall plumes
+    ellipsoid(head.g('gold'), [0, 3.62, -0.06], [0.22, 0.22, 0.05], W, null, 5, 10);
+    ellipsoid(head.g(G.add), [0, 3.62, -0.06], [0.34, 0.34, 0.03], [0.5, 0.5, 0.5], null, 5, 10);
+    for (const s of [1, -1]) head.g('linen').box(0.1 * s, 3.78, -0.12, 0.07, 0.62, 0.04, W);
+    head.g('gold').box(0, 3.3, -0.06, 0.5, 0.05, 0.05, W); // horizontal horns
   }
-  tube(head.g('gold'), [0, 3.08, 0.25], [0, 3.2, 0.3], 0.03, 0.025, W, 5);
-  ellipsoid(head.g('lapis'), [0, 3.22, 0.3], [0.05, 0.06, 0.03], W, null, 4, 6);
+  if (crown === 'hedjet' || crown === 'pschent') {
+    // the tall white crown of Upper Egypt
+    head.g('hedjet').cylinder(0, 3.0, -0.02, 0.21, 0.13, 0.42, W, null, 10, false);
+    ellipsoid(head.g('hedjet'), [0, 3.43, -0.02], [0.14, 0.13, 0.14], W, null, 4, 8);
+    head.g('gold').cylinder(0, 2.98, -0.02, 0.225, 0.22, 0.05, W, null, 10, false);
+  }
+  if (crown === 'pschent') {
+    // the red crown of Lower Egypt wrapped around it: tall back and a gold curl
+    head.g('deshret').cylinder(0, 2.98, -0.02, 0.27, 0.26, 0.2, W, null, 10);
+    head.g('deshret').box(0, 3.3, -0.23, 0.44, 0.66, 0.06, W);
+    polytube(head.g('gold'), [[0, 3.16, 0.2], [0, 3.3, 0.29], [0, 3.4, 0.24], [0, 3.36, 0.17]], 0.022, W, 5);
+  }
+  if (crown === 'khepresh') {
+    // the blue war crown, studded with gold discs
+    ellipsoid(head.g('khepresh'), [0, 3.22, -0.05], [0.27, 0.3, 0.31], W, null, 6, 10);
+    head.g('gold').cylinder(0, 2.94, -0.04, 0.25, 0.25, 0.05, W, null, 10, false);
+    for (const lat of [0.05, 0.45, 0.85]) {
+      const n = lat > 0.6 ? 6 : 10;
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + lat;
+        const cl = Math.cos(lat);
+        ellipsoid(head.g('gold'), [Math.sin(a) * 0.272 * cl, 3.22 + 0.3 * Math.sin(lat), -0.05 + Math.cos(a) * 0.312 * cl], [0.03, 0.03, 0.03], W, null, 3, 4);
+      }
+    }
+  }
+  const uy = crown === 'pschent' || crown === 'hedjet' ? 3.02 : 3.08;
+  tube(head.g('gold'), [0, uy, 0.25], [0, uy + 0.12, 0.3], 0.03, 0.025, W, 5);
+  ellipsoid(head.g(STR), [0, uy + 0.14, 0.3], [0.05, 0.06, 0.03], W, null, 4, 6);
 
   // Arms: bare, gold arm bands and bracers. Right hand holds the crook-staff.
   for (const s of [1, -1]) {
@@ -379,26 +422,26 @@ export function buildPharaoh() {
   const staff = m.part('staff', [hx, hy, hz], 'armR');
   for (let k = 0; k < 10; k++) {
     const y0 = 0.05 + k * 0.305;
-    tube(staff.g(k % 2 ? 'lapis' : 'gold'), [hx, y0, hz], [hx, y0 + 0.305, hz], 0.045, 0.045, W, 6);
+    tube(staff.g(k % 2 ? STR : 'gold'), [hx, y0, hz], [hx, y0 + 0.305, hz], 0.045, 0.045, W, 6);
   }
   staff.g('gold').cylinder(hx, 0.02, hz, 0.05, 0.06, 0.06, W, null, 6);
   polytube(staff.g('gold'), [[0, 3.1], [0.02, 3.26], [0.12, 3.36], [0.24, 3.33], [0.29, 3.2], [0.25, 3.1]]
     .map(([dz, y]) => [hx, y, hz + dz]), 0.045, W, 6);
   const orb = m.part('staffGlow', [hx, 3.24, hz + 0.14], 'staff');
-  ellipsoid(orb.g('curseAdd'), [hx, 3.24, hz + 0.14], [0.13, 0.13, 0.13], W, null, 5, 8);
-  ellipsoid(orb.g('curseAdd'), [hx, 3.24, hz + 0.14], [0.26, 0.26, 0.26], [0.35, 0.35, 0.35], null, 5, 8);
+  ellipsoid(orb.g(G.add), [hx, 3.24, hz + 0.14], [0.13, 0.13, 0.13], W, null, 5, 8);
+  ellipsoid(orb.g(G.add), [hx, 3.24, hz + 0.14], [0.26, 0.26, 0.26], [0.35, 0.35, 0.35], null, 5, 8);
 
   // Phase auras: phase2 shows aura1, phase3 adds aura2.
   const aura1 = m.part('aura1');
-  aura1.g('curseAdd').cylinder(0, 0.02, 0, 1.25, 1.15, 0.3, [0.6, 0.6, 0.6], null, 16, false);
-  aura1.g('curseAdd').cylinder(0, 1.6, 0, 0.95, 0.95, 0.05, W, null, 16, false);
+  aura1.g(G.add).cylinder(0, 0.02, 0, 1.25, 1.15, 0.3, [0.6, 0.6, 0.6], null, 16, false);
+  aura1.g(G.add).cylinder(0, 1.6, 0, 0.95, 0.95, 0.05, W, null, 16, false);
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2;
-    ellipsoid(aura1.g('curseAdd'), [Math.cos(a) * 1.1, 0.6 + hash(k) * 1.4, Math.sin(a) * 1.1], [0.07, 0.12, 0.07], W, null, 3, 5);
+    ellipsoid(aura1.g(G.add), [Math.cos(a) * 1.1, 0.6 + hash(k) * 1.4, Math.sin(a) * 1.1], [0.07, 0.12, 0.07], W, null, 3, 5);
   }
   const aura2 = m.part('aura2');
-  aura2.g('curseAdd').cylinder(0, 0.02, 0, 1.0, 0.55, 3.4, [0.18, 0.18, 0.18], null, 12, false);
-  zigzagRing(aura2.g('curseAdd'), 1.35, 0.25, 18, 0.14, 0.05, W);
+  aura2.g(G.add).cylinder(0, 0.02, 0, 1.0, 0.55, 3.4, [0.18, 0.18, 0.18], null, 12, false);
+  zigzagRing(aura2.g(G.add), 1.35, 0.25, 18, 0.14, 0.05, W);
 
   // The boss is a single instance, so remembering which telegraph preceded
   // 'recover' (and when crumbling began) in the closure is fine.

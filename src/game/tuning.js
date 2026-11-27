@@ -91,18 +91,22 @@ export const SPIRIT_ATTACK = {
 };
 
 export const BOSS = {
-  hp: 2000,
+  hp: 2800,
   radius: 0.95,
-  speed: [1.5, 1.9, 2.5],
-  summonEvery: 12,
+  speed: [1.7, 2.1, 2.7],
+  summonEvery: 10,
   slamTelegraph: 0.8,
   slamRange: 2.4,
   shockSpeed: 7,
   shockMax: 7,
-  orbs: [0, 12, 16],
+  orbs: [6, 12, 18],
   orbSpeed: 5,
   orbTelegraph: 0.65,
-  cooldownScale: [1, 0.85, 0.65],
+  cooldownScale: [0.9, 0.75, 0.55],
+  // curse rain (phase 2+): bolts called down on and around the player
+  rain: { count: 3, telegraph: 0.9, radius: 1.3, spread: 2.6 },
+  shockGap: 0.35,          // delay between a slam's shockwaves (Khufu sends two)
+  repeatCdStep: 0.04,      // each later pyramid's Pharaoh attacks 4% more often (down to 70%)
   wakeTime: 2.2,
   deathTime: 3.6,
   score: 5000,

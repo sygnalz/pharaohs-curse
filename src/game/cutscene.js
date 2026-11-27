@@ -17,6 +17,7 @@ import { CAMERA, FLOORS } from './tuning.js';
 import { weaponOf } from './player.js';
 import { COLORS } from './particles.js';
 import { sfx } from './state.js';
+import { pyramidTheme, pharaohFor } from './pharaohs.js';
 
 const SCENE_ORIGIN = [-600, 0, -600];
 const SKIP_AFTER = 0.5;
@@ -36,7 +37,7 @@ export function startCutscene(g, kind, opts, done) {
   g.cutscene = {
     kind, t: 0, dur: def.dur, done, finished: false,
     floor: floorIdx,
-    theme: THEMES[floorIdx] || THEMES[0],
+    theme: pyramidTheme(opts.pyramid || g.pyramid || 1, floorIdx),
     pyramid: opts.pyramid || g.pyramid || 1,
     stepT: 0, splashT: 0.6,
   };
@@ -46,7 +47,7 @@ export function startCutscene(g, kind, opts, done) {
     c.subtitle = c.theme.name;
   } else {
     c.title = `PYRAMID ${ROMAN[c.pyramid - 1] || c.pyramid}`;
-    c.subtitle = 'Down the Nile to the next tomb';
+    c.subtitle = `Down the Nile to the tomb of ${pharaohFor(c.pyramid).name}`;
   }
   g.particles.clear();
 }

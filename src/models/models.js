@@ -30,6 +30,8 @@ import { buildSpiritFire, buildSpiritWater, buildSpiritSand, buildSpiritStorm, b
 import { buildKey, buildDoor, buildArrow, buildJar, buildOil, buildTreasure, buildPot, buildHeart } from './items.js';
 import { MAT } from './mats.js';
 
+import { PHARAOHS } from '../game/pharaohs.js';
+
 const BUILDERS = {
   player: () => buildPlayer('khopesh'),
   player_knuckles: () => buildPlayer('knuckles'),
@@ -43,7 +45,7 @@ const BUILDERS = {
   spirit_water: buildSpiritWater,
   spirit_sand: buildSpiritSand,
   spirit_storm: buildSpiritStorm,
-  pharaoh: buildPharaoh,
+  pharaoh: () => buildPharaoh(),
   key: buildKey,
   door: buildDoor,
   arrow: buildArrow,
@@ -57,6 +59,9 @@ const BUILDERS = {
 };
 
 // If a caller forgets beginFrame(), the pools wrap instead of growing forever.
+// one dressed Pharaoh per historical ruler: pharaoh_khufu, pharaoh_djoser, ...
+for (const ph of PHARAOHS) BUILDERS['pharaoh_' + ph.key] = () => buildPharaoh(ph.key, ph.look);
+
 const POOL_LIMIT = 20000;
 const DEFAULT_SIZE = Object.freeze({ radius: 0.5, height: 1 });
 

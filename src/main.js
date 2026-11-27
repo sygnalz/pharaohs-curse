@@ -8,6 +8,7 @@ import { createHud } from './ui/hud.js';
 import { createAudio } from './audio/audio.js';
 import { createGame } from './game/game.js';
 import { createMenu } from './ui/menu.js';
+import { createDevPanel } from './ui/devpanel.js';
 
 const MAX_DT = 0.05; // clamp long frames (tab switches, hitches) so physics stays stable
 const DEFAULT_DETAIL = 'sharp';
@@ -30,6 +31,7 @@ function start() {
   const audio = createAudio();
   const game = createGame({ renderer, models, input, hud, audio, menu: true });
   const menu = createMenu(game);
+  const devPanel = createDevPanel(game);
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
@@ -78,7 +80,7 @@ function start() {
   requestAnimationFrame(frame);
 
   // Handy for debugging from the browser console.
-  window.__game = { renderer, models, input, hud, audio, game, menu };
+  window.__game = { renderer, models, input, hud, audio, game, menu, devPanel };
   window.addEventListener('pagehide', () => game.saveNow());
 }
 

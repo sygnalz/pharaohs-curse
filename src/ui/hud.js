@@ -386,7 +386,7 @@ export function createHud(canvas) {
     const idx = f.index ?? 0;
     const total = f.total ?? 7;
     const name = f.name || THEMES[idx]?.name || '';
-    const accent = cssColor(THEMES[idx]?.accent || [1, 0.7, 0.3]);
+    const accent = cssColor(f.accent || THEMES[idx]?.accent || [1, 0.7, 0.3]);
     const line1 = `${(state.pyramid || 1) > 1 ? `PYRAMID ${toRoman(state.pyramid)} · ` : ''}FLOOR ${toRoman(idx + 1)} / ${toRoman(total)}`;
     const w1 = textWidth(line1, 15, SERIF, 'bold', 2);
     const w2 = textWidth(name, 12, SERIF, 'italic');
@@ -826,11 +826,11 @@ export function createHud(canvas) {
     const f = state.floor || {};
     const idx = f.index ?? 0;
     const name = f.name || THEMES[idx]?.name || '';
-    const accent = cssColor(THEMES[idx]?.accent || [1, 0.7, 0.3]);
+    const accent = cssColor(f.accent || THEMES[idx]?.accent || [1, 0.7, 0.3]);
     const w = R(Math.min(W * 0.9, 480 * u)), h = R(150 * u);
     const cy = H * 0.42 - (1 - a) * 10 * u;
     card(W / 2, cy, w, h);
-    if ((state.pyramid || 1) > 1) text(`PYRAMID ${toRoman(state.pyramid)}`, W / 2, cy - R(52 * u), { size: 13, align: 'center', color: '#ff9a6a', weight: 'bold', spacing: 4 });
+    text(`PYRAMID ${toRoman(state.pyramid || 1)} · TOMB OF ${(state.ruler || 'THE PHARAOH').toUpperCase()}`, W / 2, cy - R(52 * u), { size: 12, align: 'center', color: '#ff9a6a', weight: 'bold', spacing: 3 });
     text(`FLOOR ${toRoman(idx + 1)}`, W / 2, cy - R(20 * u), { size: 40, align: 'center', color: GOLD_LIGHT, weight: 'bold', spacing: 6 });
     divider(W / 2, R(cy + 6 * u), w * 0.36, accent);
     let ns = 20;
@@ -910,7 +910,7 @@ export function createHud(canvas) {
 
     // Stats card
     const rows = [['SCORE', String(Math.floor(state.score || 0))], ['GOLD EARNED', Math.floor(state.runGold || 0).toLocaleString('en-US')]];
-    if ((state.pyramid || 1) > 1) rows.push(['PYRAMID', toRoman(state.pyramid)]);
+    rows.push(['PYRAMID', `${toRoman(state.pyramid || 1)} — ${state.ruler || ''}`]);
     if (kind === 'dead') {
       const f = state.floor || {};
       rows.push(['FLOOR REACHED', `${toRoman((f.index ?? 0) + 1)} — ${f.name || THEMES[f.index ?? 0]?.name || ''}`]);

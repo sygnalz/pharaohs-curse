@@ -6,6 +6,7 @@ import { bossHud } from './boss.js';
 import { toCell } from './grid.js';
 import { blessingHud } from './blessings.js';
 import { cutsceneHud } from './cutscene.js';
+import { pharaohFor } from './pharaohs.js';
 
 export function createHudStateBuilder() {
   const playerCell = { gx: 0, gz: 0 };
@@ -27,6 +28,8 @@ export function createHudStateBuilder() {
     state.gold = g.save ? g.save.gold : 0;
     state.runGold = g.runGold;
     state.pyramid = g.pyramid;
+    state.ruler = pharaohFor(g.pyramid || 1).name;
+    state.dev = !!(g.dev && g.dev.god);
     state.menu = !!g.menu;
     state.time = g.time;
     state.messages = g.messages;
@@ -36,6 +39,7 @@ export function createHudStateBuilder() {
     if (f) {
       floorInfo.index = f.index ?? g.floorIndex;
       floorInfo.name = f.theme?.name || '';
+      floorInfo.accent = f.theme?.accent || null;
       floorInfo.w = f.w; floorInfo.h = f.h;
       floorInfo.grid = f.grid;
       floorInfo.explored = g.explored;

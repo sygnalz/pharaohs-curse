@@ -52,6 +52,31 @@ gold, or **Continue To Another Pyramid**: you keep your blessings, health and
 weapon, and each pyramid's enemies have +35% health and +20% damage but pay
 +50% gold. All of these numbers live in `src/game/tuning.js`.
 
+## The pharaohs
+Each pyramid is the tomb of a different pharaoh from Egyptian history, with
+its own colours, floor names, look and twist on the boss fight:
+
+| Pyramid | Pharaoh | Look | Twist |
+|---|---|---|---|
+| I | Khufu | red-and-white double crown, ghost-blue glow | two shockwaves per slam |
+| II | Djoser | white crown, turquoise glow | extra servants when summoning |
+| III | Hatshepsut | red-and-gold striped headdress, magenta glow | moves and strikes faster |
+| IV | Akhenaten | sun-disc crown, golden glow | 50% more orbs |
+| V | Tutankhamun | gold mask, green glow | heavier curse rain |
+| VI | Ramesses II | blue war crown, fire-orange glow | 25% more health, wider slams |
+
+Pyramid VII starts the list again, with the stats still scaling up. Every
+pharaoh slams, fires orb rings (from the first phase on), summons servants and,
+from phase 2, calls down curse rain on you. The roster lives in
+`src/game/pharaohs.js`.
+
+## Dev panel
+Click or tap the top-left corner of the screen (over the first heart) and
+enter the code on the keypad. The panel freezes the game and lets you change
+gold, give and equip weapons, jump to any floor or pyramid, spawn any enemy
+or any pharaoh, and toggle god mode. The code is in the page source, so it's
+a testing convenience, not a lock.
+
 ## Cutscenes
 Taking the stairs plays a short scene of the explorer climbing a torch-lit
 stairwell to the next floor. Continuing to another pyramid plays a scene of

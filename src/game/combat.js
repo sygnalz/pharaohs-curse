@@ -13,6 +13,7 @@ import { shake, sfx, addScore, addGold, message, flash, lightFlash } from './sta
 export function hurtPlayer(g, amount, opts = {}) {
   const p = g.player;
   if (!p || p.dead || g.screen !== 'playing' || g.transition) return false;
+  if (g.dev && g.dev.god) return false; // dev panel: god mode
   if (!opts.ignoreInvuln && (p.invuln > 0 || p.dashT > 0)) return false;
   // later pyramids hit harder (the dark's slow drain stays the same)
   if (!opts.ignoreInvuln) amount *= g.diff?.damage || 1;
