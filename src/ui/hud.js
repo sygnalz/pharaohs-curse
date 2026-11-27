@@ -856,7 +856,7 @@ export function createHud(canvas) {
     if (a > 0) {
       ctx.globalAlpha = a;
       const cy = H - bar - R(58 * u);
-      const accent = c.kind === 'nile' ? '#ff9a6a' : GOLD_LIGHT;
+      const accent = c.kind === 'nile' ? '#ff9a6a' : c.kind === 'death' ? '#ff6a5a' : GOLD_LIGHT;
       text(c.title, W / 2, cy, { size: 30, align: 'center', color: accent, weight: 'bold', spacing: 6 });
       let ns = 17;
       const nw = textWidth(c.subtitle, ns, SERIF, 'italic');

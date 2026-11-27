@@ -26,6 +26,7 @@ const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'
 export const CUTSCENES = {
   stairs: { dur: 3.4 },
   nile: { dur: 7.2 },
+  death: { dur: 5.6 },
 };
 
 // ---------------- lifecycle ----------------
@@ -45,6 +46,16 @@ export function startCutscene(g, kind, opts, done) {
   if (kind === 'stairs') {
     c.title = `FLOOR ${ROMAN[floorIdx] || floorIdx + 1}`;
     c.subtitle = c.theme.name;
+  } else if (kind === 'death') {
+    c.title = 'YOU HAVE FALLEN';
+    c.subtitle = `${pharaohFor(c.pyramid).name}'s curse claims another soul`;
+    // played in place, over the floor where the explorer fell
+    const p = g.player;
+    c.x = p ? p.x : g.camera.x; c.z = p ? p.z : g.camera.z;
+    c.fade0 = g.fx.fade;
+    c.h0 = 0; // camera start, captured on the first frame
+    c.cues = {};
+    return;
   } else {
     c.title = `PYRAMID ${ROMAN[c.pyramid - 1] || c.pyramid}`;
     c.subtitle = `Down the Nile to the tomb of ${pharaohFor(c.pyramid).name}`;
@@ -59,12 +70,19 @@ export function updateCutscene(g, dt, skip) {
   c.t += dt;
   if (skip && c.t > SKIP_AFTER) c.t = c.dur;
   if (c.kind === 'stairs') stairsSfx(g, c, dt);
+  else if (c.kind === 'death') deathFx(g, c, dt);
   else nileFx(g, c, dt);
-  // fade in at the start, out at the end
-  g.fx.fade = Math.min(smoothstep(0, 0.45, c.t), 1 - smoothstep(c.dur - 0.5, c.dur, c.t));
+  if (c.kind === 'death') {
+    // no fade-in (we are already there); darkness closes in at the end
+    g.fx.fade = c.fade0 * (1 - smoothstep(c.dur - 1.6, c.dur - 0.1, c.t));
+    g.fx.desat = 0.85 - 0.3 * smoothstep(1.6, 2.6, c.t); // a little colour returns for the soul
+  } else {
+    // fade in at the start, out at the end
+    g.fx.fade = Math.min(smoothstep(0, 0.45, c.t), 1 - smoothstep(c.dur - 0.5, c.dur, c.t));
+  }
   if (c.t >= c.dur) {
     c.finished = true;
-    g.particles.clear();
+    if (c.kind !== 'death') g.particles.clear();
     const done = c.done;
     g.cutscene = null;
     done && done();
@@ -402,6 +420,77 @@ function drawNile(g, c, frame, h) {
   }
 }
 
+// ================= DEATH =================
+// Played in place: the camera circles slowly down onto the fallen explorer,
+// the torch gutters out, sand trickles from the ceiling, and a pale soul rises.
+const SOUL = [0.55, 1.5, 1.35];
+const SOUL_LIGHT = [0.45, 1.0, 0.95];
+const soulY = (c) => 0.5 + 2.6 * smoothstep(2.0, 4.8, c.t);
+const torchLeft = (c) => 1 - smoothstep(1.0, 3.1, c.t);
+
+function deathFx(g, c, dt) {
+  const p = g.player, cue = c.cues;
+  const tx = p ? p.torch.x : c.x, ty = p ? p.torch.y : 0.5, tz = p ? p.torch.z : c.z;
+  // the torch sputters: embers and smoke while it dies
+  const k = torchLeft(c);
+  if (c.t > 0.8 && k > 0.02 && Math.random() < dt * 30) {
+    g.particles.spawn(tx + (Math.random() - 0.5) * 0.2, ty, tz + (Math.random() - 0.5) * 0.2,
+      (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.8, (Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.6, 0.05, 0.01, ...COLORS.ember, 1, -0.2, 0.8);
+  }
+  if (c.t > 1.4 && Math.random() < dt * 8) {
+    g.particles.spawn(tx, ty + 0.2, tz, (Math.random() - 0.5) * 0.2, 0.5, (Math.random() - 0.5) * 0.2, 2.2, 0.12, 0.5, 0.18, 0.16, 0.15, 0.35, -0.05, 0.4);
+  }
+  if (!cue.gutter && c.t > 1.1) { cue.gutter = true; sfx(g, 'torchLow', undefined, undefined, 0.9, 0.8); }
+  if (!cue.out && c.t > 3.0) {
+    cue.out = true;
+    g.particles.burst(tx, ty, tz, 14, 1.2, 0.8, 0.05, COLORS.ember, { up: 1.5, gravity: 2 });
+  }
+  // sand trickling down onto the body
+  if (c.t > 1.2 && Math.random() < dt * 40) {
+    g.particles.spawn(c.x + (Math.random() - 0.5) * 1.6, 3.2 + Math.random() * 0.4, c.z + (Math.random() - 0.5) * 1.6,
+      0, -1.2, 0, 1.4, 0.05, 0.04, ...COLORS.sand, 0.7, 3, 0.4);
+  }
+  // the soul rising: a spiral of pale wisps around a bright core
+  if (c.t > 2.0 && c.t < 5.0) {
+    if (!cue.soul) { cue.soul = true; sfx(g, 'blessing', undefined, undefined, 0.7, 0.55); }
+    const y = soulY(c);
+    for (let i = 0; i < 2; i++) {
+      const a = g.worldTime * 4 + i * Math.PI + Math.random() * 0.4, r = 0.25 + Math.random() * 0.15;
+      g.particles.spawn(c.x + Math.cos(a) * r, y + (Math.random() - 0.5) * 0.3, c.z + Math.sin(a) * r,
+        0, 0.35, 0, 1.1, 0.14, 0.02, SOUL[0] * 1.8, SOUL[1] * 1.8, SOUL[2] * 1.8, 0.9, -0.2, 0.5);
+    }
+    g.particles.instant(c.x, y, c.z, 0.6, SOUL[0] * 2.6, SOUL[1] * 2.6, SOUL[2] * 2.6, 1);
+    g.particles.instant(c.x, y, c.z, 1.1, SOUL[0] * 0.8, SOUL[1] * 0.8, SOUL[2] * 0.8, 0.5);
+  }
+}
+
+/** After the normal floor frame is built: take over the camera and the light. */
+function drawDeath(g, c, frame, h) {
+  const cam = frame.camera;
+  if (!c.h0) { c.h0 = cam.height; c.cx0 = cam.target[0]; c.cy0 = cam.target[1]; c.cz0 = cam.target[2]; }
+  const zoom = smoothstep(0, 2.4, c.t);
+  const drift = smoothstep(0, c.dur, c.t);
+  // circle down onto the body, then rise a little with the soul
+  cam.target[0] = c.cx0 + (c.x - c.cx0) * zoom;
+  cam.target[1] = c.cy0 + (0.8 - c.cy0) * zoom + 0.9 * smoothstep(2.4, 5, c.t);
+  cam.target[2] = c.cz0 + (c.z - c.cz0) * zoom;
+  cam.height = c.h0 + (3.3 - c.h0) * zoom + 0.6 * smoothstep(3, c.dur, c.t);
+  cam.yaw = CAMERA.yaw + 0.55 * drift * drift * (3 - 2 * drift);
+  cam.pitch = CAMERA.pitch + 0.08 * zoom;
+  // the torch gutters: light 0 is the player's torch
+  const L = frame.lights[0];
+  if (L) {
+    const k = torchLeft(c);
+    const flick = k < 1 && k > 0 ? 0.7 + 0.3 * Math.sin(g.worldTime * 31) * Math.sin(g.worldTime * 17) : 1;
+    L.intensity = Math.max(0.03, L.intensity * k * flick);
+    L.range *= 0.5 + 0.5 * k;
+  }
+  // darkness closes in as the torch dies: every other light fades too
+  const dark = 0.35 + 0.65 * torchLeft(c);
+  for (let i = 1; i < frame.lights.length; i++) frame.lights[i].intensity *= dark;
+  if (c.t > 2.0 && c.t < 5.0) h.pushLight(c.x, soulY(c), c.z, SOUL_LIGHT, 3 * Math.min(1, (c.t - 2) * 2) * (1 - smoothstep(4.4, 5, c.t)), 5);
+}
+
 // ---------------- frame ----------------
 function setCamera(frame, x, y, z, height) {
   const cam = frame.camera;
@@ -416,6 +505,7 @@ export function drawCutscene(g, frame, helpers) {
   const c = g.cutscene;
   if (!c) return;
   if (c.kind === 'stairs') drawStairs(g, c, frame, helpers);
+  else if (c.kind === 'death') drawDeath(g, c, frame, helpers);
   else drawNile(g, c, frame, helpers);
 }
 

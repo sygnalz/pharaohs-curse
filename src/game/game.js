@@ -214,7 +214,14 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
       g.dying += dt;
       simDt = dt * STATES.deathTimeScale;
       g.fx.desat = Math.min(0.85, g.dying / STATES.deathSlowmo);
-      if (g.dying >= STATES.deathSlowmo) { setScreen('dead'); setMusic('none'); recordBest(); persist(g); return; }
+      if (g.dying >= STATES.deathSlowmo) {
+        setMusic('none');
+        recordBest();
+        persist(g);
+        // the death cutscene, then the death screen
+        playCutscene('death', { floor: g.floorIndex }, () => { setScreen('dead'); g.fx.fade = 0; });
+        return;
+      }
     }
 
     // hit-stop: freeze the simulation for a few frames on a solid hit
@@ -256,6 +263,14 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
         if (g.screenTime >= STATES.introTime) setScreen('playing');
         break;
       case 'cutscene':
+        // the world keeps moving, slowly, around the fallen explorer
+        if (g.cutscene && g.cutscene.kind === 'death') {
+          const slow = dt * 0.3;
+          updatePlayer(g, slow);
+          updateEnemies(g, slow);
+          updateBoss(g, slow);
+          updateProjectiles(g, slow);
+        }
         updateCutscene(g, dt, input.anyKey);
         break;
       case 'playing':

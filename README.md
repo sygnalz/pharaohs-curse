@@ -80,9 +80,11 @@ a testing convenience, not a lock.
 ## Cutscenes
 Taking the stairs plays a short scene of the explorer climbing a torch-lit
 stairwell to the next floor. Continuing to another pyramid plays a scene of
-the explorer sailing down the Nile at dusk toward the next pyramid. Press any
-key, click or tap to skip either one. Both are built from the game's own
-geometry in `src/game/cutscene.js`.
+the explorer sailing down the Nile at dusk toward the next pyramid. When you
+die, a third scene plays where you fell: the camera circles down to your body,
+your torch gutters out, sand trickles from the ceiling and your soul rises
+before the darkness closes in. Press any key, click or tap to skip any of them.
+They are built from the game's own geometry in `src/game/cutscene.js`.
 
 ## Project layout
 | Folder | What's in it |

@@ -381,7 +381,9 @@ g.player.hp = 1;
 step(60 * 8);
 assert(g.player.dead || g.screen === 'dead', `the dark kills (hp ${g.player.hp}, oil ${g.player.oil.toFixed(1)}, hearts ${g.pickups.filter((i) => i.type === 'heart').length}, pots ${g.pots.length}, heals ${sounds.get('heal')})`);
 step(120);
-assert(g.screen === 'dead', 'death screen after slow-mo');
+assert(g.screen === 'cutscene' && g.cutscene.kind === 'death', 'death cutscene after slow-mo');
+step(60 * 6); // it ends on its own
+assert(g.screen === 'dead', 'death screen after the cutscene');
 const deadSeed = g.runSeed;
 step(70);
 press('attack');

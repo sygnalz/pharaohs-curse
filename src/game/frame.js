@@ -69,7 +69,7 @@ export function createFrameBuilder() {
     frame.time = g.worldTime;
     writeFrameCamera(g, frame.camera);
 
-    if (g.screen === 'cutscene' && g.cutscene) {
+    if (g.screen === 'cutscene' && g.cutscene && g.cutscene.kind !== 'death') {
       drawCutscene(g, frame, { draws, takeMat, takeDraw, anim, pushLight });
       frame.particles = g.particles.pack();
       const fx = frame.fx;
@@ -123,6 +123,11 @@ export function createFrameBuilder() {
     fx.fade = g.fx.fade;
     fx.desat = Math.max(g.fx.desat, storm * 0.45);
     fx.shake = g.fx.shake;
+    // the death cutscene plays over the floor: it only takes over camera and light
+    if (g.screen === 'cutscene' && g.cutscene && g.cutscene.kind === 'death') {
+      drawCutscene(g, frame, { draws, takeMat, takeDraw, anim, pushLight });
+      fx.shake = 0;
+    }
     return frame;
   }
 
