@@ -38,6 +38,8 @@ export function createContext({ renderer, models, input, hud, audio }) {
     traps: [],
     pickups: [],
     pots: [],              // breakable clay pots from floor.pots (dynamic, drop hearts)
+    blessings: [],         // floating ankhs granting permanent boons (blessings.js)
+    movingWalls: [],       // corridor blocks that rise and sink (movingwalls.js)
     lids: [],              // sarcophagus lids over sleeping mummies
     particles: createParticles(),
     extraLights: [],       // short-lived flashes: { x,y,z, color, intensity, range, life, maxLife }

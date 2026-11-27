@@ -4,11 +4,12 @@
 import { FLOORS } from './tuning.js';
 import { bossHud } from './boss.js';
 import { toCell } from './grid.js';
+import { blessingHud } from './blessings.js';
 
 export function createHudStateBuilder() {
   const playerCell = { gx: 0, gz: 0 };
   const floorInfo = { index: 0, total: FLOORS, name: '', w: 0, h: 0, grid: null, explored: null, player: playerCell, key: null, stairs: null, door: null };
-  const playerInfo = { hp: 6, maxHp: 6, oil: 100, maxOil: 100, jars: 0, hasKey: false, dashReady: 1 };
+  const playerInfo = { hp: 6, maxHp: 6, oil: 100, maxOil: 100, jars: 0, hasKey: false, dashReady: 1, stamina: 100, maxStamina: 100, sprinting: false, exhausted: false, blessings: [] };
   const labels = [];
   const state = {
     screen: 'title', title: "Pharaoh's Curse", seed: 0,
@@ -46,6 +47,9 @@ export function createHudStateBuilder() {
       playerInfo.oil = p.oil; playerInfo.maxOil = p.maxOil;
       playerInfo.jars = p.jars; playerInfo.hasKey = p.hasKey;
       playerInfo.dashReady = 1 - Math.min(1, p.dashCd / 0.8);
+      playerInfo.stamina = p.stamina; playerInfo.maxStamina = p.maxStamina;
+      playerInfo.sprinting = p.sprinting; playerInfo.exhausted = p.exhausted;
+      playerInfo.blessings = blessingHud(p);
     }
     state.boss = g.screen === 'playing' || g.screen === 'paused' ? bossHud(g) : null;
 

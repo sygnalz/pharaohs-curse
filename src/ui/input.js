@@ -13,13 +13,16 @@ const MOVE_KEYS = {
 };
 const ACTION_KEYS = {
   KeyJ: 'attack', Space: 'attack',
-  KeyK: 'dash', ShiftLeft: 'dash', ShiftRight: 'dash',
+  KeyK: 'dash', KeyL: 'dash',
+  // Shift is held for sprint (see SPRINT_KEYS), not an edge action
   KeyE: 'use', KeyQ: 'use',
   Escape: 'pause', KeyP: 'pause',
 };
 
+const SPRINT_KEYS = ['ShiftLeft', 'ShiftRight'];
+
 // Standard gamepad mapping button indices.
-const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, BACK: 8, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
+const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, L3: 10, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 };
 const PAD_ACTIONS = {
   [PAD.A]: 'attack', [PAD.X]: 'attack',
   [PAD.B]: 'dash', [PAD.RB]: 'dash',
@@ -37,6 +40,8 @@ const ICONS = {
   // Khopesh: straight grip, then a sickle-shaped blade.
   attack: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38 L20 32 M17 41 L11 35 M20 32 C24 28 24 22 21 17 C18 12 21 7 28 7 C36 7 41 14 39 22 C37 16 32 13 28 15 C26 16 27 20 28 23 C30 28 27 33 22 34 Z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   // Double chevron (dash).
+  // Running figure lines (sprint).
+  sprint: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16 H20 M5 24 H17 M8 32 H20 M26 10 L40 24 L26 38" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   dash: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 L24 24 L12 36 M24 12 L36 24 L24 36" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   // Ankh (heal).
   use: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 22 C17 17 17 6 24 6 C31 6 31 17 24 22 Z M12 24 H36 M24 22 V43" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
@@ -61,6 +66,7 @@ const STYLE = `
 .pc-btn svg { width: 56%; height: 56%; }
 .pc-btn.pc-pressed { transform: scale(0.92); color: #fff1c4; background: radial-gradient(circle at 50% 40%, rgba(232,184,74,0.55), rgba(60,40,10,0.75)); }
 .pc-attack { width: 84px; height: 84px; right: calc(28px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); }
+.pc-sprint { width: 58px; height: 58px; right: calc(128px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
 .pc-dash { width: 62px; height: 62px; right: calc(124px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
 .pc-use { width: 58px; height: 58px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); }
 .pc-pause { width: 40px; height: 40px; left: 50%; margin-left: -20px; top: calc(10px + env(safe-area-inset-top)); opacity: 0.8; }
@@ -71,6 +77,7 @@ export function createInput(rootElement = document.body) {
   const pending = { attack: false, dash: false, use: false, pause: false, anyKey: false };
   let mouseHeld = false;
   let touchAttackHeld = false;
+  let touchSprintHeld = false;
 
   // Joystick state (touch).
   const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 };
@@ -80,6 +87,7 @@ export function createInput(rootElement = document.body) {
     move: { x: 0, y: 0 },
     attack: false, dash: false, use: false, pause: false, anyKey: false,
     attackHeld: false,
+    sprintHeld: false,
     isTouch: false,
     poll,
     destroy,
@@ -100,7 +108,7 @@ export function createInput(rootElement = document.body) {
   overlay.appendChild(joyEl);
 
   const buttons = {};
-  for (const name of ['attack', 'dash', 'use', 'pause']) {
+  for (const name of ['attack', 'dash', 'sprint', 'use', 'pause']) {
     const b = document.createElement('div');
     b.className = `pc-btn pc-${name}`;
     b.innerHTML = ICONS[name];
@@ -126,6 +134,7 @@ export function createInput(rootElement = document.body) {
     held.clear();
     mouseHeld = false;
     touchAttackHeld = false;
+    touchSprintHeld = false;
     joy.id = null; joy.x = 0; joy.y = 0;
     joyEl.classList.remove('pc-active');
     for (const b of Object.values(buttons)) { b.pointers.clear(); b.el.classList.remove('pc-pressed'); }
@@ -165,6 +174,7 @@ export function createInput(rootElement = document.body) {
       b.el.classList.add('pc-pressed');
       press(name);
       if (name === 'attack') touchAttackHeld = true;
+      if (name === 'sprint') touchSprintHeld = true;
       try { btnEl.releasePointerCapture?.(e.pointerId); } catch { /* not captured */ }
       return;
     }
@@ -205,6 +215,7 @@ export function createInput(rootElement = document.body) {
       if (b.pointers.delete(e.pointerId) && b.pointers.size === 0) {
         b.el.classList.remove('pc-pressed');
         if (name === 'attack') touchAttackHeld = false;
+        if (name === 'sprint') touchSprintHeld = false;
       }
     }
   }
@@ -243,7 +254,7 @@ export function createInput(rootElement = document.body) {
   }
 
   function pollGamepads() {
-    let mx = 0, my = 0, held = false;
+    let mx = 0, my = 0, held = false, sprint = false;
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp || !gp.connected) continue;
@@ -259,6 +270,7 @@ export function createInput(rootElement = document.body) {
         prev[i] = d;
       }
       if (down(PAD.A) || down(PAD.X)) held = true;
+      if (down(PAD.LT) || down(PAD.RT) || down(PAD.L3)) sprint = true;
 
       const [sx, sy] = applyDeadZone(gp.axes[0] || 0, -(gp.axes[1] || 0), STICK_DEAD_ZONE);
       mx += sx; my += sy;
@@ -267,7 +279,7 @@ export function createInput(rootElement = document.body) {
       if (down(PAD.UP)) my += 1;
       if (down(PAD.DOWN)) my -= 1;
     }
-    return { mx, my, held };
+    return { mx, my, held, sprint };
   }
 
   function poll() {
@@ -292,6 +304,7 @@ export function createInput(rootElement = document.body) {
       pending[k] = false;
     }
     input.attackHeld = held.has('KeyJ') || held.has('Space') || mouseHeld || touchAttackHeld || pad.held;
+    input.sprintHeld = SPRINT_KEYS.some((k) => held.has(k)) || touchSprintHeld || pad.sprint;
     return input;
   }
 

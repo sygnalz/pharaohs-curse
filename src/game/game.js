@@ -20,6 +20,9 @@ import { updateBoss, bossDefeated } from './boss.js';
 import { updateTraps } from './traps.js';
 import { updatePickups } from './pickups.js';
 import { updatePots } from './pots.js';
+import { updateBlessings } from './blessings.js';
+import { updateMovingWalls } from './movingwalls.js';
+import { COLORS } from './particles.js';
 import { updateProjectiles } from './projectiles.js';
 import { updateCamera } from './camera.js';
 import { createFrameBuilder, emitAmbient } from './frame.js';
@@ -81,7 +84,16 @@ export function createGame({ renderer, models, input, hud, audio }) {
     setScreen('floorIntro');
     setMusic('explore');
     if (index === 0) message(g, 'Find the scarab key. Keep your torch burning.');
-    if (index === FLOORS - 1) message(g, 'The air is cold. Something ancient sleeps here.');
+    if (index === FLOORS - 1) {
+      message(g, 'The air is cold. Something ancient sleeps here.');
+      // the final floor: the gods restore you fully for the fight ahead
+      const p = g.player;
+      if (p && p.hp < p.maxHp) {
+        p.hp = p.maxHp;
+        message(g, 'The gods restore you. Your health is full.');
+        g.particles.burst(p.x, 1, p.z, 30, 2.5, 1.2, 0.1, COLORS.heal, { up: 1.5, drag: 2 });
+      }
+    }
   }
 
   // ---------------- per-state update ----------------
@@ -96,6 +108,8 @@ export function createGame({ renderer, models, input, hud, audio }) {
     updateProjectiles(g, dt);
     updatePickups(g, dt);
     updatePots(g, dt);
+    updateBlessings(g, dt);
+    updateMovingWalls(g, dt);
     updateDoorAndStairs(g, dt);
     updateExplored(g, dt);
   }

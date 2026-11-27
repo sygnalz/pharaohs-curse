@@ -1,10 +1,10 @@
 // Scarab: tiny, quick, weak. A swarm circles the player at close range and
 // individual beetles dart in for a nibble. Dangerous in numbers.
 
-import { ENEMY, PLAYER } from '../tuning.js';
+import { ENEMY, PLAYER, WAKE } from '../tuning.js';
 import { hurtPlayer } from '../combat.js';
 import { sfx } from '../state.js';
-import { makeEnemy, sense, checkWake, steerTo, moveEnemy, faceVelocity, setState, tickTimers } from './common.js';
+import { makeEnemy, sense, checkWake, steerTo, moveEnemy, faceVelocity, setState, tickTimers, updateLost, returnHome } from './common.js';
 
 const S = ENEMY.scarab;
 
@@ -24,11 +24,11 @@ export function updateScarab(g, e, dt) {
   sense(g, e, dt);
   const p = g.player;
 
-  if (!e.awake) {
-    // skitter around the nest in little jerks
+  if (!e.awake || updateLost(g, e, dt)) {
+    // skitter around the nest in little jerks (scurrying back to it first if it lost you)
     const a = e.animT * 1.7 + e.phase;
-    steerTo(g, e, e.homeX + Math.cos(a) * 0.7, e.homeZ + Math.sin(a * 1.3) * 0.7, 1.5, dt, 6, true);
-    checkWake(g, e, 7);
+    if (!returnHome(g, e, dt, S.speed * 0.5)) steerTo(g, e, e.homeX + Math.cos(a) * 0.7, e.homeZ + Math.sin(a * 1.3) * 0.7, 1.5, dt, 6, true);
+    checkWake(g, e, WAKE.scarabRange);
   } else if (p.dead) {
     steerTo(g, e, e.homeX, e.homeZ, S.speed * 0.6, dt, 6);
   } else if (e.state === 'dart') {

@@ -373,6 +373,28 @@ export function createAudio() {
       return dur + 0.6;
     },
 
+    // Moving wall: a short stone grind ending in a dull thud.
+    wallGrind: (o, t, p) => {
+      const dur = 0.55;
+      const src = noiseSource(t, dur, true);
+      const f = filter('lowpass', 300 * p, 2);
+      const g = ctx.createGain();
+      env(g.gain, t, 0.06, 0.8, dur - 0.12, 0.08);
+      src.connect(f).connect(g).connect(o);
+      noiseBurst(o, t, { freq: 700 * p, q: 1.5, a: 0.05, d: 0.45, gain: 0.1 });
+      tone(o, t + dur, { freq: 80 * p, freqEnd: 38, d: 0.35, gain: 0.55 });
+      noiseBurst(o, t + dur, { type: 'lowpass', freq: 500, d: 0.25, gain: 0.35 });
+      return dur + 0.4;
+    },
+
+    // Blessing: a warm rising chord of bells with a long shimmer.
+    blessing: (o, t, p) => {
+      [60, 64, 67, 72, 76].forEach((m, i) => fm(o, t + i * 0.06, { freq: mtof(m + 12) * p, ratio: 2, index: 0.8, a: 0.02, d: 1.8 - i * 0.15, gain: 0.1 }));
+      tone(o, t, { freq: mtof(48) * p, a: 0.1, d: 2, gain: 0.16 });
+      noiseBurst(o, t + 0.2, { type: 'highpass', freq: 6500, a: 0.4, d: 1.4, gain: 0.07 });
+      return 2.2;
+    },
+
     stairs: (o, t, p) => {
       for (let i = 0; i < 4; i++) SOUNDS.step(o, t + i * 0.14, p * (1 + i * 0.05));
       noiseBurst(o, t, { freq: 200, freqEnd: 2000, q: 1, a: 0.6, d: 0.6, gain: 0.25 });
@@ -653,7 +675,7 @@ export function createAudio() {
     mummyGroan: [0.8, 0.5, 0.1], mummyWake: [0.95, 0.75, 0.06], potBreak: [0.8, 0.3, 0.1], scarabSkitter: [0.55, 0.25, 0.1], spiritFire: [0.75, 0.35, 0.08],
     spiritWater: [0.75, 0.4, 0.08], spiritSand: [0.65, 0.35, 0.08], spiritStorm: [0.6, 0.35, 0.08],
     bossRoar: [1, 0.7, 0.03], bossSummon: [0.9, 0.7, 0], heal: [0.8, 0.5, 0], oilRefill: [0.7, 0.35, 0.05],
-    torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0],
+    torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0],
   };
 
   // ================= voices =================

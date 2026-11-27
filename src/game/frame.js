@@ -11,6 +11,8 @@ import { drawTraps } from './traps.js';
 import { drawPickups, pickupLights } from './pickups.js';
 import { drawDoor } from './floor.js';
 import { drawPots } from './pots.js';
+import { drawBlessings, blessingLights } from './blessings.js';
+import { drawMovingWalls } from './movingwalls.js';
 import { COLORS } from './particles.js';
 
 const IDENTITY = mat4();
@@ -39,6 +41,7 @@ export function createFrameBuilder() {
     drawN++;
     d.tint = undefined;
     d.emissiveBoost = undefined;
+    d.cutaway = false;
     return d;
   };
 
@@ -78,6 +81,8 @@ export function createFrameBuilder() {
       drawTraps(g, draws, takeMat, takeDraw);
       drawDoor(g, draws, takeMat, anim);
       drawPots(g, draws, takeMat, anim);
+      drawMovingWalls(g, draws, takeMat, takeDraw);
+      drawBlessings(g, draws, takeMat, takeDraw);
       drawPickups(g, draws, takeMat, anim);
       drawEnemies(g, draws, takeMat, anim);
       drawBoss(g, draws, takeMat, anim);
@@ -137,6 +142,7 @@ export function createFrameBuilder() {
     for (const e of g.extraLights) pushLight(e.x, e.y, e.z, e.color, e.intensity * (e.life / e.maxLife), e.range);
     enemyLights(g, pushLight);
     pickupLights(g, pushLight);
+    blessingLights(g, pushLight);
     bossLights(g, pushLight);
   }
 

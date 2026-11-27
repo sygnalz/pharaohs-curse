@@ -6,7 +6,7 @@ import { buildFloorGeometry } from '../world/levelmesh.js';
 import { lineOfSight, isSolid } from '../world/collision.js';
 import { Rng, deriveSeed } from '../core/rng.js';
 import { mat4FromTRS } from '../core/math.js';
-import { FLOORS, SCORE } from './tuning.js';
+import { FLOORS, SCORE, REWARDS } from './tuning.js';
 import { CELL, cellCenter, toCell } from './grid.js';
 import { createPlayer, placePlayer } from './player.js';
 import { spawnFloorEnemies } from './enemies/index.js';
@@ -14,6 +14,8 @@ import { spawnBoss } from './boss.js';
 import { setupTraps } from './traps.js';
 import { setupPickups } from './pickups.js';
 import { setupPots } from './pots.js';
+import { setupBlessings } from './blessings.js';
+import { setupMovingWalls } from './movingwalls.js';
 import { clearProjectiles } from './projectiles.js';
 import { snapCamera } from './camera.js';
 import { message, sfx, shake, addScore } from './state.js';
@@ -63,6 +65,8 @@ export function loadFloor(g, index) {
   setupTraps(g);
   setupPickups(g);
   setupPots(g);
+  setupBlessings(g);
+  setupMovingWalls(g); // after blessings so walls avoid them
   snapCamera(g, g.player.x, g.player.z);
   updateExplored(g, 1);
 }
@@ -135,6 +139,10 @@ export function updateDoorAndStairs(g, dt) {
       const bonus = SCORE.floorClear * (f.index + 1) + Math.max(0, SCORE.timeBonusSeconds - g.floorTime) * SCORE.timeBonusRate;
       addScore(g, bonus, p.x, p.z);
       message(g, `Floor cleared: +${Math.round(bonus)}`);
+      // reward: a few hit points back for every floor climbed
+      const before = p.hp;
+      p.hp = Math.min(p.maxHp, p.hp + REWARDS.floorHeal);
+      if (p.hp > before) { message(g, `Strength returns: +${+(p.hp - before).toFixed(1)} HP`); sfx(g, 'heal', p.x, p.z, 0.7); }
       g.transition = { t: 0, next: f.index + 1 };
     }
   }

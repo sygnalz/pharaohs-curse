@@ -3,7 +3,8 @@
 
 import { moveCircle } from '../world/collision.js';
 import { clamp, dampAngle, angleDiff, damp } from '../core/math.js';
-import { PLAYER, COMBO, DASH, TORCH } from './tuning.js';
+import { PLAYER, COMBO, DASH, TORCH, SPRINT } from './tuning.js';
+import { blessMods } from './blessings.js';
 import { screenToWorld } from './camera.js';
 import { hurtPlayer, damageEnemy, forEachTarget, noise } from './combat.js';
 import { message, sfx, shake } from './state.js';
@@ -24,6 +25,8 @@ export function createPlayer(x, z) {
     comboStep: 0, comboTimer: 0,
     stepT: 0, moveAmt: 0, animT: 0,
     darkT: 0, lowWarned: false, refilling: false,
+    stamina: SPRINT.max, maxStamina: SPRINT.max, sprinting: false, exhausted: false, staminaDelay: 0,
+    bless: {},             // blessing kind -> stacks (see blessings.js)
     dead: false,
     // torch light, recomputed each update
     torch: { x, y: TORCH.handHeight, z, range: TORCH.rangeFull, intensity: TORCH.intensityFull },
@@ -36,6 +39,7 @@ export function placePlayer(p, x, z) {
   p.vx = p.vz = p.kx = p.kz = 0;
   p.hasKey = false;
   p.atk.step = -1; p.dashT = 0; p.slowT = 0; p.invuln = 1;
+  p.stamina = p.maxStamina; p.exhausted = false; p.sprinting = false;
 }
 
 export function updatePlayer(g, dt) {
@@ -45,7 +49,8 @@ export function updatePlayer(g, dt) {
   p.hurtT = Math.max(0, p.hurtT - dt * 4);
   p.slowT = Math.max(0, p.slowT - dt);
   p.dashCd = Math.max(0, p.dashCd - dt);
-  if (p.dead) { p.vx = damp(p.vx, 0, 6, dt); p.vz = damp(p.vz, 0, 6, dt); updateTorchLight(g, dt); return; }
+  if (p.dead) { p.vx = damp(p.vx, 0, 6, dt); p.vz = damp(p.vz, 0, 6, dt); p.sprinting = false; updateTorchLight(g, dt); return; }
+  const mods = blessMods(p);
 
   const mv = input.move || { x: 0, y: 0 };
   const w = screenToWorld(mv.x || 0, mv.y || 0);
@@ -65,14 +70,16 @@ export function updatePlayer(g, dt) {
     if (Math.random() < 0.7) g.particles.spawn(p.x, 0.15, p.z, (Math.random() - 0.5), 0.4, (Math.random() - 0.5), 0.5, 0.18, 0.35, ...COLORS.dust, 0.35, 0, 2);
     if (p.dashT <= 0) { p.vx *= 0.35; p.vz *= 0.35; }
   } else {
-    let speed = PLAYER.speed * (p.slowT > 0 ? PLAYER.slowScale : 1);
+    let speed = PLAYER.speed * mods.speed * (p.slowT > 0 ? PLAYER.slowScale : 1);
     if (p.atk.step >= 0) speed *= PLAYER.attackMoveScale;
+    updateSprint(g, p, input, mlen, mods, dt);
+    if (p.sprinting) speed *= SPRINT.mult;
     const tx = w.x * speed, tz = w.z * speed;
     const rate = mlen > 0.05 ? PLAYER.accel : PLAYER.decel;
     p.vx = approach(p.vx, tx, rate * dt);
     p.vz = approach(p.vz, tz, rate * dt);
   }
-  updateAttack(g, p, dt);
+  updateAttack(g, p, dt * mods.attackSpeed);
 
   // knockback decays separately so it doesn't fight the stick
   const kd = Math.exp(-10 * dt);
@@ -85,6 +92,7 @@ export function updatePlayer(g, dt) {
 
   const spd = Math.hypot(p.vx, p.vz);
   p.moveAmt = clamp(spd / PLAYER.speed, 0, 1);
+  if (p.dashT > 0) p.sprinting = false;
   if (p.atk.step < 0 && spd > 0.3) p.facing = dampAngle(p.facing, Math.atan2(p.vx, p.vz), PLAYER.turnRate, dt);
 
   // footsteps
@@ -99,6 +107,28 @@ export function updatePlayer(g, dt) {
 }
 
 const approach = (v, t, step) => (v < t ? Math.min(t, v + step) : Math.max(t, v - step));
+
+// ---------------- sprint / stamina ----------------
+/** Hold sprint while moving to run faster; stamina drains, then must recover. */
+function updateSprint(g, p, input, mlen, mods, dt) {
+  p.maxStamina = SPRINT.max * mods.stamina;
+  const want = !!input.sprintHeld && mlen > 0.1 && p.atk.step < 0;
+  p.sprinting = want && !p.exhausted && p.stamina > 0;
+  if (p.sprinting) {
+    p.stamina = Math.max(0, p.stamina - SPRINT.drain * dt);
+    p.staminaDelay = SPRINT.regenDelay;
+    if (p.stamina <= 0) {
+      p.exhausted = true;
+      p.sprinting = false;
+      message(g, 'You are out of breath.', 'winded', 8);
+    }
+    if (Math.random() < dt * 10) g.particles.spawn(p.x, 0.12, p.z, (Math.random() - 0.5) * 0.6, 0.3, (Math.random() - 0.5) * 0.6, 0.45, 0.14, 0.3, ...COLORS.dust, 0.3, 0, 2);
+  } else {
+    p.staminaDelay = Math.max(0, p.staminaDelay - dt);
+    if (p.staminaDelay <= 0) p.stamina = Math.min(p.maxStamina, p.stamina + SPRINT.regen * mods.staminaRegen * dt);
+    if (p.exhausted && p.stamina >= SPRINT.restart * mods.stamina) p.exhausted = false;
+  }
+}
 
 // ---------------- dash ----------------
 function startDash(g, p, w, mlen) {
@@ -173,11 +203,12 @@ function swingHit(g, p, step) {
   let hits = 0;
   forEachTarget(g, (e) => {
     const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
-    if (d > range + e.radius) return;
+    // generous hitbox: reach + the enemy's size + a little forgiveness
+    if (d > range + e.radius + COMBO.pad) return;
     const a = Math.abs(angleDiff(p.facing, Math.atan2(dx, dz)));
-    if (a > half && d > e.radius + 0.5) return;
+    if (a > half && d > e.radius + 0.9) return; // anything hugging you gets hit whatever the angle
     const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz;
-    if (damageEnemy(g, e, COMBO.damage[step], nx, nz, COMBO.knockback[step])) hits++;
+    if (damageEnemy(g, e, COMBO.damage[step] * blessMods(p).damage, nx, nz, COMBO.knockback[step])) hits++;
   });
   if (potsHitArc(g, p.x, p.z, p.facing, range, half) > 0) shake(g, 0.12);
   // slash sparkle along the arc so whiffs still read
@@ -237,7 +268,7 @@ function updateOil(g, p, dt) {
     p.oil -= TORCH.burn * TORCH.nearBurn * dt;
   } else {
     p.refilling = false;
-    p.oil = Math.max(0, p.oil - TORCH.burn * dt);
+    p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * dt);
   }
   p.oil = clamp(p.oil, 0, p.maxOil);
 

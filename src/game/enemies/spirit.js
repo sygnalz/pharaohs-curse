@@ -8,7 +8,7 @@ import { ENEMY, SPIRIT_ATTACK as A } from '../tuning.js';
 import { sfx } from '../state.js';
 import { ELEMENT_COLOR } from '../particles.js';
 import { spawnShot, spawnRing, spawnStrike } from '../projectiles.js';
-import { makeEnemy, sense, checkWake, steerTo, slowDown, moveEnemy, facePlayer, setState, tickTimers } from './common.js';
+import { makeEnemy, sense, checkWake, steerTo, slowDown, moveEnemy, facePlayer, setState, tickTimers, updateLost, returnHome } from './common.js';
 
 const S = ENEMY.spirit;
 const SOUND = { fire: 'spiritFire', water: 'spiritWater', sand: 'spiritSand', storm: 'spiritStorm' };
@@ -39,9 +39,9 @@ export function updateSpirit(g, e, dt) {
       -e.vx * 0.2, 0.3, -e.vz * 0.2, 0.6, 0.12, 0.02, ...e.color, 0.7, -0.2, 1);
   }
 
-  if (!e.awake) {
+  if (!e.awake || (e.state !== 'cast' && updateLost(g, e, dt))) {
     const a = e.animT * 0.5 + e.bobPhase;
-    steerTo(g, e, e.homeX + Math.cos(a), e.homeZ + Math.sin(a), 0.8, dt, 2, true);
+    if (!returnHome(g, e, dt, S.speed * 0.5)) steerTo(g, e, e.homeX + Math.cos(a), e.homeZ + Math.sin(a), 0.8, dt, 2, true);
     checkWake(g, e);
     moveEnemy(g, e, dt);
     return;

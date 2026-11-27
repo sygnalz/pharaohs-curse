@@ -24,17 +24,18 @@ export const PLAYER = {
 // Three-hit khopesh combo. Arrays are indexed by combo step.
 export const COMBO = {
   damage: [1, 1, 2],
-  range: [1.75, 1.75, 2.1],        // reach from the player's centre
-  arc: [2.0, 2.0, 2.6],            // full swing arc in radians
+  range: [2.15, 2.15, 2.5],        // reach from the player's centre (round 3: was 1.75/2.1)
+  arc: [2.5, 2.5, 3.1],            // full swing arc in radians (round 3: was 2.0/2.6)
+  pad: 0.25,                       // extra forgiveness added to every enemy's hit radius
   duration: [0.3, 0.3, 0.42],      // total swing time
   hitAt: [0.35, 0.35, 0.45],       // fraction of the swing where the blade connects
   knockback: [5, 5, 10],
   lunge: [3, 3, 4.5],              // forward step speed at swing start
   window: 0.38,                    // time after a swing to chain the next one
-  autoAimRange: 3.2,               // snap toward an enemy in roughly this range
+  autoAimRange: 3.6,               // snap toward an enemy in roughly this range
   autoAimArc: 1.2,                 // ...and within this half-angle of facing
   hitStop: 0.05,                   // freeze frames on a connecting hit
-  noise: 6,                        // swings wake enemies this close
+  noise: 4.5,                      // swings wake enemies this close
 };
 
 export const DASH = { time: 0.18, speed: 16, cooldown: 0.8, extraInvuln: 0.06 };
@@ -68,10 +69,13 @@ export const CAMERA = {
   shakeDecay: 2.2,
 };
 
-export const WAKE = { range: 9, losInterval: 0.25, repath: 0.35 };
+// range: notice distance (needs line of sight). Once hunting, an enemy that
+// can't see you for loseTime seconds (or is farther than loseRange) gives up
+// and wanders back to where it started.
+export const WAKE = { range: 6, losInterval: 0.25, repath: 0.35, loseTime: 3.5, loseRange: 15, scarabRange: 4.5 };
 
 export const ENEMY = {
-  mummy: { hp: 5, speed: 1.8, radius: 0.45, damage: 1, wakeRange: 4.2, attackRange: 1.45, windup: 0.45, lungeSpeed: 6, lungeTime: 0.22, cooldown: 1.4, score: 100 },
+  mummy: { hp: 5, speed: 1.8, radius: 0.45, damage: 1, wakeRange: 3.2, attackRange: 1.45, windup: 0.45, lungeSpeed: 6, lungeTime: 0.22, cooldown: 1.4, score: 100 },
   bat: { hp: 1, speed: 7, radius: 0.3, damage: 0.5, orbit: 3.4, swoopEvery: [1.2, 2.4], retreat: 0.8, score: 50 },
   scarab: { hp: 1, speed: 4.6, radius: 0.2, damage: 0.5, nibbleCooldown: 1.3, perSpawn: 1, score: 20 },
   spirit: { hp: 4, speed: 3.2, radius: 0.4, near: 4, far: 7, cooldown: [2.2, 3.4], score: 150 },
@@ -156,4 +160,41 @@ export const POT = {
   heartRadius: 0.8,       // touch distance
   heartHop: 4.2,          // upward pop speed when it drops out of the pot
   heartGravity: 14,
+};
+
+// Round 3: sprint (hold Shift). Stamina drains while sprinting and refills
+// after a short pause; once it runs dry you can't sprint again until it has
+// refilled to `restart`.
+export const SPRINT = {
+  mult: 1.6,             // speed multiplier while sprinting
+  max: 100,
+  drain: 30,             // stamina per second while sprinting (~3.3 s from full)
+  regen: 24,             // per second once recovering
+  regenDelay: 0.7,       // pause after sprinting before stamina refills
+  restart: 30,           // needed to sprint again after running dry
+};
+
+// Round 3: floor rewards.
+export const REWARDS = { floorHeal: 3 };
+
+// Round 3: Blessings. Permanent for the run; each can stack up to `max`.
+export const BLESSINGS = {
+  swift: { name: 'Blessing of Swiftness', desc: 'You move faster', color: [0.45, 1.6, 2.6], max: 3, speed: 0.15 },
+  fury: { name: 'Blessing of Fury', desc: 'You strike faster', color: [2.8, 0.7, 0.35], max: 3, attackSpeed: 0.22 },
+  vigor: { name: 'Blessing of Vigor', desc: 'An extra heart', color: [2.6, 0.5, 0.6], max: 3, hp: 1 },
+  endurance: { name: 'Blessing of Endurance', desc: 'More stamina', color: [0.6, 2.4, 0.9], max: 3, stamina: 0.4, regen: 0.3 },
+  might: { name: 'Blessing of Might', desc: 'Your blade hits harder', color: [2.6, 1.9, 0.5], max: 3, damage: 0.35 },
+  flame: { name: 'Blessing of the Eternal Flame', desc: 'Your torch burns slower', color: [2.8, 1.3, 0.25], max: 2, burn: 0.35 },
+};
+export const BLESSING_PICKUP = { perFloor: [1, 2], radius: 1.0 };
+
+// Round 3: moving walls in corridors. Each one cycles down → (warn) → up.
+// A wall never rises while anything stands on its cell; it waits.
+export const MOVING_WALL = {
+  perFloor: [3, 6],      // scaled down on the smaller upper floors
+  down: [4, 7],          // seconds open
+  up: [2.5, 4],          // seconds blocking
+  warn: 0.8,             // rumble + dust before it rises
+  moveTime: 0.45,        // rise / sink duration
+  minStartDist: 7,       // tiles from the start cell
 };

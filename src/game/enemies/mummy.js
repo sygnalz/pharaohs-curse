@@ -10,7 +10,7 @@ import { ENEMY, MUMMY } from '../tuning.js';
 import { hurtPlayer } from '../combat.js';
 import { sfx, shake, lightFlash } from '../state.js';
 import { COLORS } from '../particles.js';
-import { makeEnemy, sense, checkWake, steerTo, slowDown, moveEnemy, faceVelocity, facePlayer, setState, tickTimers } from './common.js';
+import { makeEnemy, sense, checkWake, steerTo, slowDown, moveEnemy, faceVelocity, facePlayer, setState, tickTimers, updateLost, returnHome } from './common.js';
 
 const S = ENEMY.mummy;
 const M = MUMMY;
@@ -117,12 +117,18 @@ export function updateMummy(g, e, dt) {
       return;
     }
     case 'idle':
-      slowDown(e, dt);
-      if (e.awake) wakeMummy(g, e); // woken by a hit or a noise: still does its jolt
+    case 'return':
+      // 'return': it lost you and shuffles back to where it started
+      if (e.state === 'return' && returnHome(g, e, dt, S.speed * 0.6)) faceVelocity(e, dt, 4);
+      else slowDown(e, dt);
+      if (e.awake && e.woken) { setState(e, 'chase'); sfx(g, 'mummyGroan', e.x, e.z, 0.6); } // found you again
+      else if (e.awake) wakeMummy(g, e); // woken by a hit or a noise: still does its jolt
       else checkWake(g, e);
+      if (e.state === 'return' && !e.returning) setState(e, 'idle');
       break;
     case 'chase': {
       if (p.dead) { slowDown(e, dt); break; }
+      if (updateLost(g, e, dt)) { setState(e, 'return'); break; }
       // limping gait: drag the bad leg, surge on the good one
       const c = 0.5 + 0.5 * Math.sin(e.animT * M.limpRate);
       const speed = S.speed * (M.limpBase + M.limpSurge * c * c * c);

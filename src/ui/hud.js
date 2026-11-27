@@ -49,6 +49,7 @@ export function createHud(canvas) {
   let lastScreen = null, screenTime = 0;
   let bossShown = 0, bossGhost = 1;          // smoothed boss bar values
   let bossShownName = '';
+  let staminaAlpha = 1;
   const sand = [];                           // title-screen sand grains
   const shimmerCanvas = document.createElement('canvas');
   const shimmerCtx = shimmerCanvas.getContext('2d');
@@ -323,6 +324,62 @@ export function createHud(canvas) {
     return { w, h };
   }
 
+  /** Blessing badges under the status panel: an ankh in the blessing's colour + its rank. */
+  function drawBlessings(state, x, y) {
+    const list = state.player?.blessings || [];
+    if (!list.length) return 0;
+    const r = R(12 * u), gap = R(6 * u);
+    let cx = x + r;
+    const cy = y + r;
+    for (const b of list) {
+      const m = Math.max(...b.color, 1e-3);
+      const col = cssColor(b.color.map((v) => v / m));
+      const glow = 0.55 + 0.45 * Math.sin(time * 2.4 + cx * 0.01);
+      ctx.fillStyle = PANEL_BG;
+      ctx.beginPath(); ctx.arc(R(cx), R(cy), r, 0, Math.PI * 2); ctx.fill();
+      ctx.save();
+      ctx.shadowColor = col; ctx.shadowBlur = R(8 * u * glow);
+      ctx.strokeStyle = col; ctx.lineWidth = lw(1.6);
+      ctx.beginPath(); ctx.arc(R(cx), R(cy), r - lw(1), 0, Math.PI * 2); ctx.stroke();
+      // small coloured ankh
+      const s2 = R(13 * u);
+      ankhPath(R(cx - s2 / 2), R(cy - s2 / 2), s2);
+      ctx.lineWidth = Math.max(2, R(s2 * 0.16)); ctx.lineCap = 'round'; ctx.strokeStyle = col;
+      ctx.stroke();
+      ctx.restore();
+      if (b.n > 1) text(toRoman(b.n), R(cx + r * 0.75), R(cy + r * 1.05), { size: 10, family: SERIF, weight: 'bold', align: 'center', color: GOLD_LIGHT });
+      cx += r * 2 + gap;
+    }
+    return r * 2 + R(6 * u);
+  }
+
+  /** Stamina: a slim bar at the bottom centre. Dims when full, flashes red when exhausted. */
+  function drawStamina(state, bottomReserve) {
+    const p = state.player || {};
+    const max = Math.max(1, p.maxStamina || 100);
+    const t = clamp((p.stamina ?? max) / max, 0, 1);
+    staminaAlpha += ((t >= 1 && !p.sprinting ? 0.35 : 1) - staminaAlpha) * 0.12;
+    const bw = R(clamp(W * 0.28, 160 * u, 320 * u) * Math.min(1.6, max / 100) ** 0.5);
+    const bh = R(9 * u);
+    const x = R(W / 2 - bw / 2);
+    const y = R(H - bottomReserve - R(22 * u) - bh);
+    ctx.globalAlpha = staminaAlpha;
+    ctx.fillStyle = PANEL_BG;
+    ctx.fillRect(x - lw(3), y - lw(3), bw + lw(6), bh + lw(6));
+    ctx.fillStyle = 'rgba(0,0,0,0.5)';
+    ctx.fillRect(x, y, bw, bh);
+    const g = ctx.createLinearGradient(x, 0, x + bw, 0);
+    if (p.exhausted) { const k = Math.sin(time * 9) > 0; g.addColorStop(0, k ? '#ff4a30' : '#8a2a18'); g.addColorStop(1, k ? '#ff8a50' : '#a8402a'); }
+    else { g.addColorStop(0, '#2f7a4a'); g.addColorStop(0.6, '#5fc77a'); g.addColorStop(1, '#c8f2a0'); }
+    ctx.fillStyle = g;
+    ctx.fillRect(x, y, R(bw * t), bh);
+    // restart threshold notch while exhausted
+    strokeRect(x - lw(1), y - lw(1), bw + 2 * lw(1), bh + 2 * lw(1), GOLD_DIM, lw(1));
+    text('STAMINA', R(W / 2), y - R(5 * u), { size: 10, family: SERIF, weight: 'bold', align: 'center', color: p.exhausted ? '#ff8a60' : GOLD, spacing: 2 });
+    ctx.globalAlpha = 1;
+    return bh + R(40 * u);
+  }
+
   function drawFloorBanner(state, cx, y) {
     const f = state.floor || {};
     const idx = f.index ?? 0;
@@ -562,6 +619,7 @@ export function createHud(canvas) {
     const m = R(12 * u);
     const narrow = W < H * 0.9 || W / u < 640;
     const st = drawStatus(state, m, m);
+    st.h += drawBlessings(state, m, m + st.h + R(6 * u));
     const mapSize = R(clamp(Math.min(W, H) * 0.26, 104 * u, 230 * u));
     drawMinimap(state, W - m - mapSize, m, mapSize);
     drawScore(state, W - m, m + mapSize + R(6 * u));
@@ -569,7 +627,8 @@ export function createHud(canvas) {
     else drawFloorBanner(state, W / 2, m);
     const touch = state.touch ?? coarsePointer;
     const reserve = drawBossBar(state, dt, touch ? m + mapSize + R(40 * u) : null);
-    drawMessages(state, reserve, touch);
+    const stam = state.screen === 'playing' || state.screen === 'paused' ? drawStamina(state, reserve + (touch ? R(150 * dpr) : 0)) : 0;
+    drawMessages(state, reserve + (touch ? 0 : stam), touch);
     drawLabels(state);
   }
 
@@ -717,8 +776,8 @@ export function createHud(canvas) {
     ctx.globalAlpha = 1;
 
     const hint = touch
-      ? 'Left thumb: move   ·   Right: attack, dash, heal'
-      : 'WASD move  ·  J / Space / Click attack  ·  K / Shift dash  ·  E heal  ·  Esc pause';
+      ? 'Left thumb: move   ·   Right: attack, sprint, dash, heal'
+      : 'WASD move  ·  Shift sprint  ·  J / Space / Click attack  ·  K dash  ·  E heal  ·  Esc pause';
     const hintSize = Math.min(12, (W * 0.92) / Math.max(1, textWidth(hint, 12, SERIF) / 12));
     text(hint, W / 2, H - R(40 * u), { size: hintSize, align: 'center', color: 'rgba(243,230,196,0.7)' });
     if (state.seed !== undefined && state.seed !== null) {

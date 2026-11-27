@@ -21,13 +21,23 @@ Then open http://localhost:8000.
 |---|---|---|---|
 | Move | WASD / arrows | left stick / d-pad | left-thumb joystick |
 | Attack (3-hit combo) | J / Space / left click | A / X | strike button |
-| Dash (brief invulnerability) | K / Shift | B / RB | dash button |
+| Sprint (hold; uses stamina) | Shift | LT / RT / L3 | sprint button |
+| Dash (brief invulnerability) | K / L | B / RB | dash button |
 | Drink canopic jar (heal) | E / Q | Y / LB | heal button |
 | Pause | Esc / P | Start | pause button |
 | Graphics detail (sharp → pixel art → balanced) | V | | |
 
 Your torch burns oil. Stand near a brazier to refill it; if it runs out,
 the dark starts to hurt.
+
+Sprinting drains the stamina bar at the bottom of the screen; when it runs
+dry you slow down until it has partly refilled. Clearing a floor restores
+3 HP, and reaching floor 7 restores all of it. Glowing ankhs are
+**Blessings**: permanent boons for the run (Swiftness, Fury, Vigor = an
+extra heart, Endurance, Might, Eternal Flame). Some corridors hide **moving
+walls** that rise to block the way for a few seconds; they never rise while
+something is standing on them. Enemies that lose sight of you for a few
+seconds give up and wander home.
 
 ## Project layout
 | Folder | What's in it |

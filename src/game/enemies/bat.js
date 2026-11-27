@@ -4,7 +4,7 @@
 import { ENEMY } from '../tuning.js';
 import { hurtPlayer, noise } from '../combat.js';
 import { sfx } from '../state.js';
-import { makeEnemy, sense, checkWake, steerTo, moveEnemy, faceVelocity, setState, tickTimers } from './common.js';
+import { makeEnemy, sense, checkWake, steerTo, moveEnemy, faceVelocity, setState, tickTimers, updateLost, returnHome } from './common.js';
 import { PLAYER } from '../tuning.js';
 
 const S = ENEMY.bat;
@@ -33,10 +33,10 @@ export function updateBat(g, e, dt) {
   // flap-bob between 1.2 and 1.8 units
   e.y = 1.5 + Math.sin(e.animT * 5 + e.bobPhase) * 0.3;
 
-  if (!e.awake) {
-    // lazy hover around the roost
+  if (!e.awake || updateLost(g, e, dt)) {
+    // lazy hover around the roost (flying back to it first if it lost you)
     const a = e.animT * 0.8 + e.bobPhase;
-    steerTo(g, e, e.homeX + Math.cos(a) * 0.8, e.homeZ + Math.sin(a) * 0.8, 1.2, dt, 3, true);
+    if (!returnHome(g, e, dt, S.speed * 0.4)) steerTo(g, e, e.homeX + Math.cos(a) * 0.8, e.homeZ + Math.sin(a) * 0.8, 1.2, dt, 3, true);
     checkWake(g, e);
     moveEnemy(g, e, dt);
     return;

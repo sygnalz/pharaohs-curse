@@ -8,6 +8,7 @@ import { WAKE } from '../tuning.js';
 import { cellCenter, toCell } from '../grid.js';
 import { groundY } from '../player.js';
 import { pushOutOfPots } from '../pots.js';
+import { label } from '../state.js';
 
 /** A fresh enemy entity. Behaviour modules add their own fields. */
 export function makeEnemy(g, type, x, z, stats, extra = {}) {
@@ -86,6 +87,34 @@ export function steerTo(g, e, tx, tz, speed, dt, accel = 10, direct = e.los) {
   const s = d > 0.05 ? speed / d : 0;
   e.vx = damp(e.vx, dx * s, accel, dt);
   e.vz = damp(e.vz, dz * s, accel, dt);
+}
+
+/**
+ * Losing the player: a hunting enemy that hasn't seen the player for
+ * WAKE.loseTime seconds (or is far away) gives up. Returns true on the frame
+ * it gives up; it then walks home (see returnHome) until it notices you again.
+ */
+export function updateLost(g, e, dt) {
+  if (!e.awake || e.sleeping || e.isBoss || e.summoned) { e.lostT = 0; return false; }
+  e.returning = false;
+  if (e.los && e.dist < WAKE.loseRange) { e.lostT = 0; return false; }
+  e.lostT = (e.lostT || 0) + dt;
+  if (e.lostT < WAKE.loseTime) return false;
+  e.lostT = 0;
+  e.awake = false;
+  e.returning = true;
+  e.path = null;
+  e.attack = 0;
+  label(g, e.x, e.y + e.height + 0.4, e.z, '?', '#cbb894');
+  return true;
+}
+
+/** Walk (or fly) back to the spawn point. Returns false once home. */
+export function returnHome(g, e, dt, speed) {
+  if (!e.returning) return false;
+  if (Math.hypot(e.homeX - e.x, e.homeZ - e.z) < 0.6) { e.returning = false; return false; }
+  steerTo(g, e, e.homeX, e.homeZ, speed, dt, 6, false);
+  return true;
 }
 
 export function slowDown(e, dt, k = 8) {
