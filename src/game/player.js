@@ -1,0 +1,326 @@
+// Player controller: movement with acceleration, 3-hit khopesh combo, dash
+// with i-frames, canopic-jar heal, the torch and its oil, pits.
+
+import { moveCircle } from '../world/collision.js';
+import { clamp, dampAngle, angleDiff, damp } from '../core/math.js';
+import { PLAYER, COMBO, DASH, TORCH } from './tuning.js';
+import { screenToWorld } from './camera.js';
+import { hurtPlayer, damageEnemy, forEachTarget, noise } from './combat.js';
+import { message, sfx, shake } from './state.js';
+import { COLORS } from './particles.js';
+import { CELL, cellType, toCell } from './grid.js';
+import { pushOutOfPots, dashThroughPots, potsHitArc } from './pots.js';
+
+export function createPlayer(x, z) {
+  return {
+    x, z, y: 0, vx: 0, vz: 0, kx: 0, kz: 0,
+    facing: 0,
+    hp: PLAYER.maxHp, maxHp: PLAYER.maxHp,
+    oil: TORCH.maxOil, maxOil: TORCH.maxOil,
+    jars: 0, hasKey: false,
+    invuln: 0, hurtT: 0, slowT: 0,
+    dashT: 0, dashCd: 0, dashX: 0, dashZ: 1,
+    atk: { step: -1, t: 0, dur: 0, hit: false, queued: false },
+    comboStep: 0, comboTimer: 0,
+    stepT: 0, moveAmt: 0, animT: 0,
+    darkT: 0, lowWarned: false, refilling: false,
+    dead: false,
+    // torch light, recomputed each update
+    torch: { x, y: TORCH.handHeight, z, range: TORCH.rangeFull, intensity: TORCH.intensityFull },
+  };
+}
+
+/** Carry hp/oil/jars/score over to a new floor, reset the rest. */
+export function placePlayer(p, x, z) {
+  p.x = x; p.z = z; p.y = 0;
+  p.vx = p.vz = p.kx = p.kz = 0;
+  p.hasKey = false;
+  p.atk.step = -1; p.dashT = 0; p.slowT = 0; p.invuln = 1;
+}
+
+export function updatePlayer(g, dt) {
+  const p = g.player, input = g.input;
+  p.animT += dt;
+  p.invuln = Math.max(0, p.invuln - dt);
+  p.hurtT = Math.max(0, p.hurtT - dt * 4);
+  p.slowT = Math.max(0, p.slowT - dt);
+  p.dashCd = Math.max(0, p.dashCd - dt);
+  if (p.dead) { p.vx = damp(p.vx, 0, 6, dt); p.vz = damp(p.vz, 0, 6, dt); updateTorchLight(g, dt); return; }
+
+  const mv = input.move || { x: 0, y: 0 };
+  const w = screenToWorld(mv.x || 0, mv.y || 0);
+  let mlen = Math.hypot(w.x, w.z);
+  if (mlen > 1) { w.x /= mlen; w.z /= mlen; mlen = 1; }
+
+  // ----- actions (edges) -----
+  if (input.dash && p.dashCd <= 0) startDash(g, p, w, mlen);
+  if (input.attack && p.dashT <= 0) requestAttack(g, p, w, mlen);
+  if (input.use) tryHeal(g, p);
+
+  // ----- movement -----
+  if (p.dashT > 0) {
+    p.dashT -= dt;
+    p.vx = p.dashX * DASH.speed;
+    p.vz = p.dashZ * DASH.speed;
+    if (Math.random() < 0.7) g.particles.spawn(p.x, 0.15, p.z, (Math.random() - 0.5), 0.4, (Math.random() - 0.5), 0.5, 0.18, 0.35, ...COLORS.dust, 0.35, 0, 2);
+    if (p.dashT <= 0) { p.vx *= 0.35; p.vz *= 0.35; }
+  } else {
+    let speed = PLAYER.speed * (p.slowT > 0 ? PLAYER.slowScale : 1);
+    if (p.atk.step >= 0) speed *= PLAYER.attackMoveScale;
+    const tx = w.x * speed, tz = w.z * speed;
+    const rate = mlen > 0.05 ? PLAYER.accel : PLAYER.decel;
+    p.vx = approach(p.vx, tx, rate * dt);
+    p.vz = approach(p.vz, tz, rate * dt);
+  }
+  updateAttack(g, p, dt);
+
+  // knockback decays separately so it doesn't fight the stick
+  const kd = Math.exp(-10 * dt);
+  p.kx *= kd; p.kz *= kd;
+  const r = moveCircle(g.floor, p.x, p.z, (p.vx + p.kx) * dt, (p.vz + p.kz) * dt, PLAYER.radius);
+  if (Number.isFinite(r.x) && Number.isFinite(r.z)) { p.x = r.x; p.z = r.z; }
+  // pots: a dash smashes through them, otherwise they're small obstacles
+  if (p.dashT > 0 || Math.hypot(p.vx, p.vz) > DASH.speed * 0.5) dashThroughPots(g, p);
+  pushOutOfPots(g, p, PLAYER.radius);
+
+  const spd = Math.hypot(p.vx, p.vz);
+  p.moveAmt = clamp(spd / PLAYER.speed, 0, 1);
+  if (p.atk.step < 0 && spd > 0.3) p.facing = dampAngle(p.facing, Math.atan2(p.vx, p.vz), PLAYER.turnRate, dt);
+
+  // footsteps
+  if (spd > 1 && p.dashT <= 0) {
+    p.stepT -= dt * (spd / PLAYER.speed);
+    if (p.stepT <= 0) { p.stepT = PLAYER.stepInterval; sfx(g, 'step', p.x, p.z, 0.35); }
+  }
+
+  p.y = damp(p.y, groundY(g, p.x, p.z), 14, dt);
+  updateOil(g, p, dt);
+  updateTorchLight(g, dt);
+}
+
+const approach = (v, t, step) => (v < t ? Math.min(t, v + step) : Math.max(t, v - step));
+
+// ---------------- dash ----------------
+function startDash(g, p, w, mlen) {
+  if (mlen > 0.1) { p.dashX = w.x / mlen; p.dashZ = w.z / mlen; }
+  else { p.dashX = Math.sin(p.facing); p.dashZ = Math.cos(p.facing); }
+  p.facing = Math.atan2(p.dashX, p.dashZ);
+  p.dashT = DASH.time;
+  p.dashCd = DASH.cooldown;
+  p.invuln = Math.max(p.invuln, DASH.time + DASH.extraInvuln);
+  p.atk.step = -1; // dash cancels a swing
+  sfx(g, 'dash', p.x, p.z);
+}
+
+// ---------------- melee combo ----------------
+function requestAttack(g, p, w, mlen) {
+  if (p.atk.step >= 0) {
+    // buffer the next hit if we're past the start of this one
+    if (p.atk.t > p.atk.dur * 0.3 && p.atk.step < 2) p.atk.queued = true;
+    return;
+  }
+  const next = p.comboTimer > 0 ? (p.comboStep + 1) % 3 : 0;
+  startSwing(g, p, next, w, mlen);
+}
+
+function startSwing(g, p, step, w, mlen) {
+  // aim: stick direction if held, else keep facing; then nudge toward a nearby enemy
+  if (mlen > 0.2) p.facing = Math.atan2(w.x, w.z);
+  let best = null, bestScore = Infinity;
+  forEachTarget(g, (e) => {
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    if (d > COMBO.autoAimRange + e.radius) return;
+    const a = Math.abs(angleDiff(p.facing, Math.atan2(dx, dz)));
+    if (a > COMBO.autoAimArc) return;
+    const s = d + a * 2;
+    if (s < bestScore) { bestScore = s; best = e; }
+  });
+  if (best) p.facing = Math.atan2(best.x - p.x, best.z - p.z);
+
+  p.atk.step = step;
+  p.atk.t = 0;
+  p.atk.dur = COMBO.duration[step];
+  p.atk.hit = false;
+  p.atk.queued = false;
+  p.comboStep = step;
+  // small forward lunge sells the weight of the swing
+  p.vx += Math.sin(p.facing) * COMBO.lunge[step];
+  p.vz += Math.cos(p.facing) * COMBO.lunge[step];
+  sfx(g, 'swing', p.x, p.z, 0.8, 1 + step * 0.08);
+  noise(g, p.x, p.z, COMBO.noise);
+}
+
+function updateAttack(g, p, dt) {
+  p.comboTimer = Math.max(0, p.comboTimer - dt);
+  const a = p.atk;
+  if (a.step < 0) return;
+  a.t += dt;
+  if (!a.hit && a.t >= a.dur * COMBO.hitAt[a.step]) {
+    a.hit = true;
+    swingHit(g, p, a.step);
+  }
+  if (a.t >= a.dur) {
+    const step = a.step;
+    a.step = -1;
+    p.comboTimer = COMBO.window;
+    if (a.queued && step < 2) startSwing(g, p, step + 1, { x: 0, z: 0 }, 0);
+  }
+}
+
+function swingHit(g, p, step) {
+  const range = COMBO.range[step], half = COMBO.arc[step] / 2;
+  const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
+  let hits = 0;
+  forEachTarget(g, (e) => {
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    if (d > range + e.radius) return;
+    const a = Math.abs(angleDiff(p.facing, Math.atan2(dx, dz)));
+    if (a > half && d > e.radius + 0.5) return;
+    const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz;
+    if (damageEnemy(g, e, COMBO.damage[step], nx, nz, COMBO.knockback[step])) hits++;
+  });
+  if (potsHitArc(g, p.x, p.z, p.facing, range, half) > 0) shake(g, 0.12);
+  // slash sparkle along the arc so whiffs still read
+  for (let k = 0; k < 7; k++) {
+    const ang = p.facing - half + (k / 6) * half * 2;
+    g.particles.spawn(p.x + Math.sin(ang) * range * 0.8, 1.0, p.z + Math.cos(ang) * range * 0.8,
+      0, 0.3, 0, 0.14, 0.07, 0.01, 2.4, 2.0, 1.4, 0.6);
+  }
+  if (hits > 0) {
+    g.hitStop = COMBO.hitStop * (step === 2 ? 1.6 : 1);
+    shake(g, step === 2 ? 0.35 : 0.2);
+    sfx(g, 'hit', p.x, p.z);
+  }
+}
+
+// ---------------- heal ----------------
+function tryHeal(g, p) {
+  if (p.jars <= 0) { message(g, 'No canopic jars to drink from.', 'nojar', 3); return; }
+  if (p.hp >= p.maxHp) { message(g, 'You are already whole.', 'fullhp', 3); return; }
+  p.jars--;
+  p.hp = Math.min(p.maxHp, p.hp + PLAYER.healAmount);
+  g.particles.burst(p.x, 1, p.z, 18, 2, 0.9, 0.1, COLORS.heal, { up: 1.5, drag: 2 });
+  sfx(g, 'heal', p.x, p.z);
+}
+
+// ---------------- sunken pit floors ----------------
+/** Spike pits are walkable but sunken; ease the feet down into them. */
+export const PIT_DEPTH = 0.6;
+export function groundY(g, x, z) {
+  return cellType(g.floor, toCell(x), toCell(z)) === CELL.PIT ? -PIT_DEPTH : 0;
+}
+
+// ---------------- torch oil ----------------
+function nearBrazier(g, p) {
+  const r2 = TORCH.refillRange * TORCH.refillRange;
+  for (const l of g.floor.lights) {
+    if (l.kind !== 'brazier') continue;
+    const dx = l.x - p.x, dz = l.z - p.z;
+    if (dx * dx + dz * dz < r2) return l;
+  }
+  return null;
+}
+
+function updateOil(g, p, dt) {
+  const br = nearBrazier(g, p);
+  if (br) {
+    if (p.oil < p.maxOil - 0.5) {
+      if (!p.refilling) { sfx(g, 'oilRefill', p.x, p.z); p.refilling = true; }
+      p.oil = Math.min(p.maxOil, p.oil + TORCH.refillRate * dt);
+      if (Math.random() < 0.5) {
+        // flame wisps drawn from the brazier into the torch
+        const t = Math.random();
+        g.particles.spawn(br.x + (p.torch.x - br.x) * t, br.y + (p.torch.y - br.y) * t, br.z + (p.torch.z - br.z) * t,
+          0, 0.6, 0, 0.35, 0.09, 0.02, ...COLORS.flame, 0.9);
+      }
+    } else p.refilling = false;
+    p.oil -= TORCH.burn * TORCH.nearBurn * dt;
+  } else {
+    p.refilling = false;
+    p.oil = Math.max(0, p.oil - TORCH.burn * dt);
+  }
+  p.oil = clamp(p.oil, 0, p.maxOil);
+
+  const frac = p.oil / p.maxOil;
+  if (!p.lowWarned && frac < TORCH.lowFrac && p.oil > 0) {
+    p.lowWarned = true;
+    message(g, 'Your torch gutters... find a brazier.');
+    sfx(g, 'torchLow', p.x, p.z);
+  } else if (frac > TORCH.lowFrac + 0.1) p.lowWarned = false;
+
+  if (p.oil <= 0) {
+    p.darkT += dt;
+    if (p.darkT >= TORCH.darkInterval) {
+      p.darkT = 0;
+      message(g, WHISPERS[(Math.random() * WHISPERS.length) | 0], 'dark', 5);
+      hurtPlayer(g, TORCH.darkDamage, { knock: false, ignoreInvuln: true });
+    }
+  } else p.darkT = 0;
+}
+
+const WHISPERS = [
+  'The dark whispers your name...',
+  'Cold fingers brush your neck.',
+  'Something in the dark is feeding on you.',
+  'Light... you need light.',
+];
+
+/** Torch flame position, flicker, range — and its fire particles. */
+function updateTorchLight(g, dt) {
+  const p = g.player, t = g.worldTime;
+  const c = Math.cos(p.facing), s = Math.sin(p.facing);
+  // left hand: model faces +Z, its left side is local +X → world (cos, -sin)
+  const tx = p.x + c * 0.34 + s * 0.22, tz = p.z - s * 0.34 + c * 0.22;
+  const frac = p.oil / p.maxOil;
+  const flicker = 0.88 + 0.07 * Math.sin(t * 13.1) + 0.05 * Math.sin(t * 27.3 + 1.7) + 0.04 * (Math.random() - 0.5);
+  let range, intensity;
+  if (p.oil <= 0) { range = TORCH.emberRange; intensity = TORCH.emberIntensity * (0.7 + 0.3 * Math.sin(t * 5)); }
+  else {
+    range = TORCH.rangeEmpty + (TORCH.rangeFull - TORCH.rangeEmpty) * Math.sqrt(frac);
+    intensity = TORCH.intensityEmpty + (TORCH.intensityFull - TORCH.intensityEmpty) * frac;
+  }
+  if (p.dead) intensity *= 0.6;
+  const L = p.torch;
+  L.x = tx; L.y = TORCH.handHeight + p.y + (p.dead ? -1.3 : 0); L.z = tz;
+  L.range = range * (0.96 + 0.04 * flicker);
+  L.intensity = intensity * flicker;
+
+  // flame + embers; fewer when the oil is low
+  const fy = L.y + 0.15;
+  const n = p.oil <= 0 ? (Math.random() < 0.3 ? 1 : 0) : (Math.random() < 0.5 + frac * 0.5 ? 2 : 1);
+  for (let k = 0; k < n; k++) {
+    const sz = (p.oil <= 0 ? 0.06 : 0.1 + frac * 0.06) * (0.7 + Math.random() * 0.6);
+    g.particles.spawn(tx + (Math.random() - 0.5) * 0.08, fy, tz + (Math.random() - 0.5) * 0.08,
+      (Math.random() - 0.5) * 0.3 - p.vx * 0.15, 1.1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3 - p.vz * 0.15,
+      0.28 + Math.random() * 0.15, sz, 0.02, ...COLORS.flame, 0.95, -0.5, 1.5);
+  }
+  if (Math.random() < 3 * dt + frac * 2 * dt) {
+    g.particles.spawn(tx, fy + 0.1, tz, (Math.random() - 0.5) * 0.8, 1.5 + Math.random(), (Math.random() - 0.5) * 0.8,
+      1 + Math.random(), 0.035, 0.015, ...COLORS.ember, 1, -0.2, 0.8);
+  }
+}
+
+/** Push the player's model draw. */
+export function drawPlayer(g, mat, anim, out) {
+  const p = g.player;
+  const a = p.atk;
+  anim.t = p.animT;
+  anim.move = p.moveAmt;
+  anim.attack = a.step >= 0 ? Math.min(1, a.t / a.dur) : 0;
+  anim.hurt = p.hurtT;
+  anim.state = p.dead ? 'dead' : p.dashT > 0 ? 'dash' : a.step >= 0 ? `attack${a.step + 1}` : p.moveAmt > 0.1 ? 'run' : 'idle';
+  const start = out.length;
+  g.models.draw('player', mat, anim, out);
+  // blink while invulnerable after a hit
+  if (p.invuln > 0 && p.dashT <= 0 && !p.dead && Math.sin(g.worldTime * 40) > 0) highlightDraws(out, start, 0.6, null);
+}
+
+/** Brighten the draws pushed since `start` (hit flash, i-frame blink). */
+export function highlightDraws(out, start, boost, tint) {
+  for (let i = start; i < out.length; i++) {
+    const d = out[i];
+    if (!d) continue;
+    if (boost > 0) d.emissiveBoost = Math.max(d.emissiveBoost || 0, boost);
+    if (tint) d.tint = tint;
+  }
+}

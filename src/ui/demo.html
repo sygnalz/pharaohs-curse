@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>HUD &amp; Audio Demo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0a10; color: #f3e6c4;
+    font: 13px Georgia, 'Times New Roman', serif; }
+  /* Fake "scene" so the HUD's translucency is visible. */
+  #scene { position: fixed; inset: 0; background:
+    repeating-linear-gradient(45deg, rgba(120,90,50,0.18) 0 40px, rgba(70,50,30,0.18) 40px 80px),
+    radial-gradient(circle at 50% 55%, #6a4a26, #1a120b 70%); }
+  #hud { position: fixed; left: 0; top: 0; image-rendering: pixelated; }
+  #panel { position: fixed; right: 8px; bottom: 8px; width: 330px; max-height: 46vh; overflow: auto; z-index: 30;
+    background: rgba(12,10,18,0.88); border: 1px solid #e8b84a; padding: 8px; box-sizing: border-box; }
+  #panel.hidden > :not(#toggle) { display: none; }
+  #panel.hidden { width: auto; }
+  #panel h3 { margin: 6px 0 4px; font-size: 12px; color: #e8b84a; letter-spacing: 2px; }
+  #panel button { font: 11px Georgia, serif; margin: 2px; padding: 3px 6px; background: #1c2350; color: #f3e6c4;
+    border: 1px solid #e8b84a; cursor: pointer; }
+  #panel button.on { background: #e8b84a; color: #1a1208; }
+  #log { font: 11px ui-monospace, Menlo, Consolas, monospace; white-space: pre; color: #cfe; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<canvas id="hud"></canvas>
+<div id="panel">
+  <button id="toggle">panel</button>
+  <h3>SCREEN</h3><div id="screens"></div>
+  <h3>STATE</h3><div id="stateBtns"></div>
+  <h3>MUSIC</h3><div id="music"></div>
+  <h3>SOUNDS</h3><div id="sounds"></div>
+  <div id="log"></div>
+</div>
+<script type="module" src="./demo.js"></script>
+</body>
+</html>

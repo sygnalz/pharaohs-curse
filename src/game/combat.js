@@ -1,0 +1,98 @@
+// Damage rules in one place: who can be hurt, knockback, i-frames, deaths,
+// score, and the "noise" that wakes nearby enemies.
+
+import { PLAYER } from './tuning.js';
+import { COLORS, ELEMENT_COLOR } from './particles.js';
+import { shake, sfx, addScore, message } from './state.js';
+
+/**
+ * Hurt the player. Returns true if the hit landed.
+ * opts: { x, z } source for knockback, { knock:false } for damage over time,
+ *       { ignoreInvuln:true } for the dark (it must keep ticking).
+ */
+export function hurtPlayer(g, amount, opts = {}) {
+  const p = g.player;
+  if (!p || p.dead || g.screen !== 'playing' || g.transition) return false;
+  if (!opts.ignoreInvuln && (p.invuln > 0 || p.dashT > 0)) return false;
+  p.hp = Math.max(0, p.hp - amount);
+  p.hurtT = 1;
+  g.fx.hurt = Math.min(1, g.fx.hurt + 0.6 + amount * 0.2);
+  shake(g, 0.35 + amount * 0.15);
+  if (opts.knock !== false && opts.x !== undefined) {
+    const dx = p.x - opts.x, dz = p.z - opts.z;
+    const d = Math.hypot(dx, dz) || 1;
+    p.kx = (dx / d) * PLAYER.hurtKnock;
+    p.kz = (dz / d) * PLAYER.hurtKnock;
+  }
+  if (!opts.ignoreInvuln) p.invuln = PLAYER.hurtInvuln;
+  g.particles.burst(p.x, 1.1, p.z, 10, 3, 0.4, 0.09, COLORS.blood, { gravity: 6 });
+  sfx(g, 'playerHurt', p.x, p.z);
+  if (p.hp <= 0) killPlayer(g);
+  return true;
+}
+
+function killPlayer(g) {
+  const p = g.player;
+  p.dead = true;
+  g.dying = 0.0001; // starts the slow-mo countdown in game.js
+  sfx(g, 'playerDie', p.x, p.z);
+  message(g, 'Your torch falls. The tomb claims another.');
+  shake(g, 0.8);
+}
+
+/** Damage an enemy (or the Pharaoh). kx,kz is the knockback direction. */
+export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
+  if (e.dead || e.invuln > 0) return false;
+  if (e.sleeping) wakeEnemy(g, e);
+  e.hp -= amount;
+  e.flash = 1;
+  e.hurtT = 1;
+  e.awake = true;
+  const k = knock * (e.knockScale ?? 1);
+  e.kx += dirX * k;
+  e.kz += dirZ * k;
+  const c = e.element ? ELEMENT_COLOR[e.element] : COLORS.spark;
+  g.particles.burst(e.x, e.y + e.height * 0.55, e.z, 8, 4.5, 0.25, 0.07, c, { up: 0.6, gravity: 4 });
+  sfx(g, 'enemyHit', e.x, e.z);
+  if (e.hp <= 0) killEnemy(g, e);
+  return true;
+}
+
+export function killEnemy(g, e) {
+  if (e.dead) return;
+  e.dead = true;
+  e.deathT = 0;
+  if (e.onDeath) { e.onDeath(g, e); return; } // the boss runs its own long death
+  const puff = e.type === 'mummy' ? [COLORS.sand, COLORS.bandage]
+    : e.type === 'bat' ? [COLORS.bat, COLORS.dust]
+      : e.type === 'scarab' ? [COLORS.scarab, COLORS.sand]
+        : [ELEMENT_COLOR[e.element] || COLORS.spark, COLORS.dust];
+  const y = e.y + e.height * 0.5;
+  g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });
+  g.particles.burst(e.x, y, e.z, 10, 3.5, 0.6, 0.12, puff[1], { a: 0.9, drag: 2, gravity: 2 });
+  sfx(g, 'enemyDie', e.x, e.z);
+  if (e.score && !e.summoned) addScore(g, e.score, e.x, e.z);
+  else if (e.score) addScore(g, Math.round(e.score * 0.25), e.x, e.z);
+}
+
+export function wakeEnemy(g, e) {
+  if (e.awake && !e.sleeping) return;
+  if (e.wake) e.wake(g, e);
+  else { e.awake = true; e.sleeping = false; }
+}
+
+/** Loud actions (swings, traps, explosions) wake enemies within `radius`. */
+export function noise(g, x, z, radius) {
+  const r2 = radius * radius;
+  for (const e of g.enemies) {
+    if (e.dead || e.awake || e.isBoss) continue;
+    const dx = e.x - x, dz = e.z - z;
+    if (dx * dx + dz * dz < r2) wakeEnemy(g, e);
+  }
+}
+
+/** Every living hittable enemy — the boss included — for hit tests. */
+export function forEachTarget(g, fn) {
+  for (const e of g.enemies) if (!e.dead && e.hittable !== false) fn(e);
+}
+

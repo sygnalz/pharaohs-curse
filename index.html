@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover" />
+    <meta name="theme-color" content="#0a0705" />
+    <title>Pharaoh's Curse</title>
+    <style>
+      html, body {
+        margin: 0;
+        position: fixed;
+        inset: 0;
+        background: #0a0705;
+        overflow: hidden;
+        touch-action: none;
+        overscroll-behavior: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-touch-callout: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      canvas {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      /* The 3D scene renders below screen resolution; the renderer picks
+         pixelated or smooth upscaling depending on its detail mode. */
+      #gl { z-index: 1; }
+      #hud { z-index: 2; pointer-events: none; }
+      #fatal {
+        position: fixed;
+        inset: 0;
+        z-index: 9;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 24px;
+        font: 15px/1.6 Georgia, serif;
+        color: #e8b84a;
+        background: #0a0705;
+        white-space: pre-wrap;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="gl"></canvas>
+    <canvas id="hud"></canvas>
+    <div id="fatal"></div>
+    <script type="module" src="src/main.js"></script>
+  </body>
+</html>
