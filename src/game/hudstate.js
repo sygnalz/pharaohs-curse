@@ -5,6 +5,7 @@ import { FLOORS } from './tuning.js';
 import { bossHud } from './boss.js';
 import { toCell } from './grid.js';
 import { blessingHud } from './blessings.js';
+import { cutsceneHud } from './cutscene.js';
 
 export function createHudStateBuilder() {
   const playerCell = { gx: 0, gz: 0 };
@@ -56,6 +57,7 @@ export function createHudStateBuilder() {
       playerInfo.sprinting = p.sprinting; playerInfo.exhausted = p.exhausted;
       playerInfo.blessings = blessingHud(p);
     }
+    state.cutscene = g.screen === 'cutscene' ? cutsceneHud(g) : null;
     state.boss = g.screen === 'playing' || g.screen === 'paused' ? bossHud(g) : null;
 
     // world-space floating text → CSS pixels via the last rendered camera

@@ -328,6 +328,8 @@ for (let floor = g.floorIndex; floor < 6; floor++) {
   assert(g.door.state === 'open', `door opened on floor ${floor}`);
   teleport(center(f.stairs.gx), center(f.stairs.gz));
   step(60);
+  assert(g.screen === 'cutscene' && g.cutscene && g.cutscene.kind === 'stairs', `stairs cutscene plays after floor ${floor}`);
+  step(220); // the cutscene ends on its own
   assert(g.floorIndex === floor + 1, `advanced from floor ${floor} (now ${g.floorIndex}, screen ${g.screen})`);
   step(160);
   assert(g.screen === 'playing', 'next floor intro done');

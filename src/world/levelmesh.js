@@ -60,6 +60,26 @@ function materialsFor(floor) {
 const shade = (h, lo = 0.86, span = 0.26) => { const v = lo + span * h; return [v, v, v]; };
 const warm = (h) => [0.88 + 0.2 * h, 0.86 + 0.18 * h, 0.84 + 0.14 * h];
 
+/** The level's material set for a theme (cutscenes build their sets with it). */
+export function levelMaterials(theme) {
+  return materialsFor({ theme });
+}
+
+/** The solar barque on its own, without its display stand: [{ geom, material }]. */
+export function buildBoatGeometry(theme) {
+  const mats = materialsFor({ theme });
+  const buckets = new Map();
+  const get = (name) => {
+    let b = buckets.get(name);
+    if (!b) { b = new GeomBuilder(); buckets.set(name, b); }
+    return b;
+  };
+  buildBoat(get, mat4(), 0.5, false);
+  const out = [];
+  for (const [name, b] of buckets) if (!b.isEmpty()) out.push({ geom: b.build(), material: mats[name] });
+  return out;
+}
+
 export function buildFloorGeometry(floor) {
   const mats = materialsFor(floor);
   const { w: W, h: H, grid } = floor;
@@ -534,9 +554,9 @@ function buildAnkhPedestal(get, m, h) {
 }
 
 /** Funerary barque on a stand: wooden hull with curled papyrus ends and a gilded cabin (~3.6 long, two tiles). */
-function buildBoat(get, m, h) {
+function buildBoat(get, m, h, stand = true) {
   const G = [1, 1, 1], wc = [1.25, 1.1, 1.0];
-  get('sandstone').box(0, 0.15, 0, 1.1, 0.3, 3.0, shade(h, 0.72, 0.1), m, NO_BOTTOM); // stand
+  if (stand) get('sandstone').box(0, 0.15, 0, 1.1, 0.3, 3.0, shade(h, 0.72, 0.1), m, NO_BOTTOM); // stand
   for (const tz of [-0.8, 0.8]) get('wood').box(0, 0.48, tz, 0.8, 0.36, 0.22, [0.9, 0.85, 0.8], m, NO_BOTTOM);
   const SEG = 7, L = 0.24;
   for (let k = -SEG; k <= SEG; k++) { // hull slices: narrower and higher toward the ends

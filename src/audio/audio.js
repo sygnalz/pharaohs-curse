@@ -333,6 +333,14 @@ export function createAudio() {
       return 0.07;
     },
 
+    // Oar stroke: a soft dip and a swirl of water.
+    oar: (o, t, p) => {
+      noiseBurst(o, t, { freq: 700 * p, freqEnd: 300, q: 0.9, a: 0.03, d: 0.45, gain: 0.35, brown: true });
+      noiseBurst(o, t + 0.08, { type: 'highpass', freq: 2500, a: 0.05, d: 0.35, gain: 0.07 });
+      for (let i = 0; i < 3; i++) { const f0 = rand(300, 600) * p; tone(o, t + rand(0.1, 0.4), { freq: f0, freqEnd: f0 * 1.8, d: 0.05, gain: 0.05 }); }
+      return 0.6;
+    },
+
     // Golden chime: bright bell partials, two quick notes.
     pickup: (o, t, p) => {
       fm(o, t, { freq: 1318 * p, ratio: 3.5, index: 1.2, d: 0.5, gain: 0.14 });
@@ -675,7 +683,7 @@ export function createAudio() {
     mummyGroan: [0.8, 0.5, 0.1], mummyWake: [0.95, 0.75, 0.06], potBreak: [0.8, 0.3, 0.1], scarabSkitter: [0.55, 0.25, 0.1], spiritFire: [0.75, 0.35, 0.08],
     spiritWater: [0.75, 0.4, 0.08], spiritSand: [0.65, 0.35, 0.08], spiritStorm: [0.6, 0.35, 0.08],
     bossRoar: [1, 0.7, 0.03], bossSummon: [0.9, 0.7, 0], heal: [0.8, 0.5, 0], oilRefill: [0.7, 0.35, 0.05],
-    torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0],
+    torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0], oar: [0.6, 0.45, 0.1],
   };
 
   // ================= voices =================

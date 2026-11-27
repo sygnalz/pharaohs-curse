@@ -14,6 +14,7 @@ import { drawPots } from './pots.js';
 import { drawBlessings, blessingLights } from './blessings.js';
 import { drawMovingWalls } from './movingwalls.js';
 import { COLORS } from './particles.js';
+import { drawCutscene } from './cutscene.js';
 
 const IDENTITY = mat4();
 
@@ -67,6 +68,14 @@ export function createFrameBuilder() {
     frame.lights.length = 0;
     frame.time = g.worldTime;
     writeFrameCamera(g, frame.camera);
+
+    if (g.screen === 'cutscene' && g.cutscene) {
+      drawCutscene(g, frame, { draws, takeMat, takeDraw, anim, pushLight });
+      frame.particles = g.particles.pack();
+      const fx = frame.fx;
+      fx.hurt = 0; fx.flash = 0; fx.fade = g.fx.fade; fx.desat = 0; fx.shake = 0;
+      return frame;
+    }
 
     const floor = g.floor;
     const theme = (floor && floor.theme) || THEMES[g.floorIndex] || THEMES[0];

@@ -28,6 +28,7 @@ import { updateProjectiles } from './projectiles.js';
 import { updateCamera } from './camera.js';
 import { createFrameBuilder, emitAmbient } from './frame.js';
 import { createHudStateBuilder } from './hudstate.js';
+import { startCutscene, updateCutscene } from './cutscene.js';
 
 const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 
@@ -127,9 +128,17 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     g.fx.desat = 0;
     const p = g.player;
     if (p) { p.oil = p.maxOil; p.dead = false; }
-    startFloor(0);
-    message(g, `Pyramid ${g.pyramid}: the dead here are stronger, and richer.`);
     persist(g);
+    // sail down the Nile to the next pyramid, then enter it
+    playCutscene('nile', { pyramid: g.pyramid, floor: 0 }, () => {
+      startFloor(0);
+      message(g, `Pyramid ${g.pyramid}: the dead here are stronger, and richer.`);
+    });
+  }
+
+  function playCutscene(kind, opts, done) {
+    startCutscene(g, kind, opts, done);
+    setScreen('cutscene');
   }
 
   function recordBest() {
@@ -183,7 +192,13 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     if (g.transition) {
       g.transition.t += dt;
       g.fx.fade = 1 - smoothstep(0, TRANSITION_TIME, g.transition.t);
-      if (g.transition.t >= TRANSITION_TIME) { startFloor(g.transition.next); return; }
+      if (g.transition.t >= TRANSITION_TIME) {
+        const next = g.transition.next;
+        g.transition = null;
+        // climb the stairs, then a shorter title card (the cutscene already named the floor)
+        playCutscene('stairs', { floor: next }, () => { startFloor(next); g.screenTime = STATES.introTime * 0.45; });
+        return;
+      }
     } else g.fx.fade = damp(g.fx.fade, 1, 6, dt);
 
     // death: slow motion, colour drains, then the death screen
@@ -232,6 +247,9 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
         updateExplored(g, dt);
         if (g.screenTime >= STATES.introTime) setScreen('playing');
         break;
+      case 'cutscene':
+        updateCutscene(g, dt, input.anyKey);
+        break;
       case 'playing':
         updatePlaying(dt);
         break;
@@ -252,7 +270,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     // always-on systems: effects keep moving even while menus are up
     if (g.screen !== 'paused') {
       g.particles.update(dt);
-      emitAmbient(g, dt);
+      if (g.screen !== 'cutscene') emitAmbient(g, dt);
       for (const l of g.extraLights) l.life -= dt;
       while (g.extraLights.length && g.extraLights[0].life <= 0) g.extraLights.shift();
       if (g.screen !== 'title') updateCamera(g, dt);

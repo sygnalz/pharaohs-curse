@@ -52,6 +52,13 @@ gold, or **Continue To Another Pyramid**: you keep your blessings, health and
 weapon, and each pyramid's enemies have +35% health and +20% damage but pay
 +50% gold. All of these numbers live in `src/game/tuning.js`.
 
+## Cutscenes
+Taking the stairs plays a short scene of the explorer climbing a torch-lit
+stairwell to the next floor. Continuing to another pyramid plays a scene of
+the explorer sailing down the Nile at dusk toward the next pyramid. Press any
+key, click or tap to skip either one. Both are built from the game's own
+geometry in `src/game/cutscene.js`.
+
 ## Project layout
 | Folder | What's in it |
 |---|---|

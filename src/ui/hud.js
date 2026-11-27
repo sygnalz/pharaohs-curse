@@ -840,6 +840,37 @@ export function createHud(canvas) {
     ctx.globalAlpha = 1;
   }
 
+  /** Letterbox bars, a caption and a skip hint over an in-engine cutscene. */
+  function drawCutscene(state) {
+    const c = state.cutscene;
+    if (!c) return;
+    const t = c.t, dur = c.dur;
+    // bars slide in, then out at the very end
+    const k = Math.min(clamp(t / 0.4, 0, 1), clamp((dur - t) / 0.35, 0, 1));
+    const bar = R(H * 0.11 * k);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, W, bar);
+    ctx.fillRect(0, H - bar, W, bar);
+    // caption fades in after a beat and out before the end
+    const a = Math.min(clamp((t - 0.5) / 0.5, 0, 1), clamp((dur - 0.4 - t) / 0.5, 0, 1));
+    if (a > 0) {
+      ctx.globalAlpha = a;
+      const cy = H - bar - R(58 * u);
+      const accent = c.kind === 'nile' ? '#ff9a6a' : GOLD_LIGHT;
+      text(c.title, W / 2, cy, { size: 30, align: 'center', color: accent, weight: 'bold', spacing: 6 });
+      let ns = 17;
+      const nw = textWidth(c.subtitle, ns, SERIF, 'italic');
+      if (nw > W * 0.85) ns *= (W * 0.85) / nw;
+      text(c.subtitle, W / 2, cy + R(30 * u), { size: ns, align: 'center', color: '#e8d9b0', weight: 'italic' });
+      ctx.globalAlpha = 1;
+    }
+    if (c.canSkip && k > 0.5) {
+      ctx.globalAlpha = 0.55 * k;
+      text(state.touch ? 'Tap to skip' : 'Press any key to skip', W - R(18 * u), H - bar / 2, { size: 12, align: 'right', color: '#d8c8a0', spacing: 1 });
+      ctx.globalAlpha = 1;
+    }
+  }
+
   function drawEnd(state, kind) {
     const a = clamp(screenTime / 1.2, 0, 1);
     ctx.globalAlpha = a;
@@ -937,6 +968,7 @@ export function createHud(canvas) {
       case 'floorIntro': drawGameplay(state, dt); drawFloorIntro(state); break;
       case 'dead': drawEnd(state, 'dead'); break;
       case 'victory': drawEnd(state, 'victory'); break;
+      case 'cutscene': drawCutscene(state); break;
       default: break;
     }
   }
