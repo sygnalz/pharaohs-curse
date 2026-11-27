@@ -16,8 +16,8 @@ const SOLE = [0.5, 0.5, 0.5];
 
 const HAND_Y = 0.77;
 
-export function buildPlayer() {
-  const m = new ModelDef('player', { radius: 0.4, height: 1.75 });
+export function buildPlayer(weapon = 'khopesh') {
+  const m = new ModelDef(weapon === 'khopesh' ? 'player' : `player_${weapon}`, { radius: 0.4, height: 1.75 });
 
   // Legs: hip joint at y 0.8. Trousers + chunky boots.
   for (const s of [1, -1]) {
@@ -68,16 +68,41 @@ export function buildPlayer() {
     arm.g('skin').box(x, HAND_Y, 0.01, 0.13, 0.1, 0.13, W);
   }
 
-  // Khopesh: grip in the right hand, blade pointing forward and hooking
-  // outward in the horizontal plane so the curve reads from the top camera.
+  // Weapon in the right hand (-X). Grip at the hand; blades point forward (+Z)
+  // and lie in the horizontal plane so their shape reads from the top camera.
   const hx = -0.33, hz = 0.01;
   const sword = m.part('sword', [hx, HAND_Y, hz], 'armR');
-  beam(sword.g('leather'), [hx, HAND_Y, hz - 0.08], [hx, HAND_Y, hz + 0.1], 0.045, 0.05, W);
-  sword.g('bronze').box(hx, HAND_Y, hz - 0.09, 0.06, 0.06, 0.03, W);
-  sword.g('bronze').box(hx, HAND_Y, hz + 0.11, 0.12, 0.05, 0.035, W);
-  const curve = [[0, 0.12], [-0.01, 0.34], [-0.05, 0.5], [-0.13, 0.62], [-0.24, 0.67], [-0.33, 0.61]];
-  polyline(sword.g('bronze'), curve.map(([dx, dz]) => [hx + dx, HAND_Y, hz + dz]),
-    [0.06, 0.07, 0.085, 0.09, 0.075], 0.025, W, [0, 1, 0], 0.02);
+  if (weapon === 'knuckles') {
+    // Brass knuckles: a chunky ring of four studs over the fist.
+    const k = sword.g('bronze');
+    k.box(hx, HAND_Y, hz + 0.08, 0.16, 0.12, 0.05, W);
+    for (let i = 0; i < 4; i++) k.box(hx, HAND_Y + 0.045 - i * 0.03, hz + 0.115, 0.13, 0.022, 0.03, [1.2, 1.1, 0.9]);
+    k.box(hx, HAND_Y - 0.075, hz + 0.02, 0.15, 0.03, 0.14, W);
+  } else if (weapon === 'daggers') {
+    // Twin daggers: a short straight blade in the hand, its twin sheathed on the belt.
+    const d = sword.g('bronze');
+    beam(sword.g('leather'), [hx, HAND_Y, hz - 0.06], [hx, HAND_Y, hz + 0.06], 0.04, 0.045, W);
+    d.box(hx, HAND_Y, hz + 0.075, 0.12, 0.04, 0.03, W);
+    polyline(d, [[hx, HAND_Y, hz + 0.09], [hx, HAND_Y, hz + 0.27], [hx, HAND_Y, hz + 0.38]], [0.06, 0.05], 0.022, [1.15, 1.1, 1.0], [0, 1, 0], 0.01);
+    const sheath = torso.g('leather');
+    sheath.box(-0.27, 0.86, 0.12, 0.05, 0.22, 0.06, [0.55, 0.42, 0.32]);
+    torso.g('bronze').box(-0.27, 0.99, 0.12, 0.09, 0.03, 0.05, W);
+    beam(torso.g('leather'), [-0.27, 1.0, 0.12], [-0.27, 1.1, 0.12], 0.035, 0.04, W);
+  } else if (weapon === 'hatchet') {
+    // Hatchet: wooden haft forward from the fist, bronze head hooking outward.
+    tube(sword.g('wood'), [hx, HAND_Y, hz - 0.08], [hx, HAND_Y, hz + 0.42], 0.03, 0.032, W, 6);
+    const hd = sword.g('bronze');
+    hd.box(hx - 0.06, HAND_Y, hz + 0.36, 0.14, 0.05, 0.1, W);
+    hd.box(hx - 0.15, HAND_Y, hz + 0.36, 0.06, 0.04, 0.2, [1.15, 1.05, 0.9]);
+  } else {
+    // Khopesh: blade pointing forward and hooking outward.
+    beam(sword.g('leather'), [hx, HAND_Y, hz - 0.08], [hx, HAND_Y, hz + 0.1], 0.045, 0.05, W);
+    sword.g('bronze').box(hx, HAND_Y, hz - 0.09, 0.06, 0.06, 0.03, W);
+    sword.g('bronze').box(hx, HAND_Y, hz + 0.11, 0.12, 0.05, 0.035, W);
+    const curve = [[0, 0.12], [-0.01, 0.34], [-0.05, 0.5], [-0.13, 0.62], [-0.24, 0.67], [-0.33, 0.61]];
+    polyline(sword.g('bronze'), curve.map(([dx, dz]) => [hx + dx, HAND_Y, hz + dz]),
+      [0.06, 0.07, 0.085, 0.09, 0.075], 0.025, W, [0, 1, 0], 0.02);
+  }
 
   // Torch in the left hand; kept upright by the pose (counter-rotated).
   const tx = 0.33;
@@ -154,6 +179,8 @@ export function buildPlayer() {
     P.rot('armR', armRx, armRy, armRz);
     P.rot('armL', armLx, 0, armLz);
     P.rot('sword', swordRx);
+    // thrown hatchet: the hand is empty until it comes back
+    if (A.unarmed) P.scale('sword', 0.001, 0.001, 0.001);
     // Keep the torch upright regardless of arm/torso swing.
     P.rot('torch', -(armLx + torsoRx), 0, -armLz);
     // Flame flicker; trails back when running.
@@ -161,5 +188,16 @@ export function buildPlayer() {
     P.scale('flame', 1 - 0.3 * (fl - 1), fl, 1 - 0.3 * (fl - 1));
     P.rot('flame', -0.3 * mv + 0.06 * Math.sin(t * 9), 0, 0.06 * Math.sin(t * 7));
   });
+  return m;
+}
+
+/** The hatchet on its own, flying flat and spinning (drawn while thrown). */
+export function buildHatchet() {
+  const m = new ModelDef('hatchet', { radius: 0.35, height: 0.2 });
+  const h = m.part('head', [0, 0, 0]);
+  tube(h.g('wood'), [0, 0, -0.25], [0, 0, 0.25], 0.035, 0.035, W, 6);
+  h.g('bronze').box(-0.07, 0, 0.19, 0.16, 0.06, 0.12, W);
+  h.g('bronze').box(-0.17, 0, 0.19, 0.07, 0.05, 0.24, [1.15, 1.05, 0.9]);
+  m.pose(() => {});
   return m;
 }

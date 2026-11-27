@@ -3,8 +3,8 @@
 // glow so they read in the dark.
 
 import { mat4FromTRS } from '../core/math.js';
-import { PICKUP, PLAYER, POT } from './tuning.js';
-import { message, sfx, addScore, flash, shake, lightFlash, label } from './state.js';
+import { PICKUP, PLAYER, POT, GOLD } from './tuning.js';
+import { message, sfx, addScore, addGold, flash, shake, lightFlash, label } from './state.js';
 import { COLORS } from './particles.js';
 import { cellCenter, toCell } from './grid.js';
 
@@ -111,7 +111,8 @@ function collect(g, it) {
       break;
     case 'treasure': {
       const v = PICKUP.treasure[0] + Math.floor(g.rng.next() * (PICKUP.treasure[1] - PICKUP.treasure[0] + 1));
-      addScore(g, v, it.x, it.z);
+      addScore(g, v);
+      addGold(g, GOLD.treasure[0] + g.rng.next() * (GOLD.treasure[1] - GOLD.treasure[0]), it.x, it.z);
       break;
     }
     case 'key':

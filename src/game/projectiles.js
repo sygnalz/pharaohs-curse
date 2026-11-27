@@ -74,7 +74,7 @@ export function updateProjectiles(g, dt) {
           const er = s.radius + e.radius;
           if ((s.x - e.x) ** 2 + (s.z - e.z) ** 2 < er * er) {
             const l = Math.hypot(s.vx, s.vz) || 1;
-            damageEnemy(g, e, s.enemyDamage || 2, s.vx / l, s.vz / l, 4);
+            damageEnemy(g, e, s.enemyDamage || 80, s.vx / l, s.vz / l, 4);
             impact(g, s);
             break;
           }

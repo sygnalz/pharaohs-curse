@@ -17,7 +17,8 @@ export function makeEnemy(g, type, x, z, stats, extra = {}) {
     type, model: type, element: null,
     x, z, y: 0, vx: 0, vz: 0, kx: 0, kz: 0,
     facing: g.rng.next() * Math.PI * 2,
-    hp: stats.hp, maxHp: stats.hp,
+    // later pyramids: tougher enemies
+    hp: stats.hp * (g.diff?.hp || 1), maxHp: stats.hp * (g.diff?.hp || 1),
     radius: stats.radius, height: size.height,
     score: stats.score || 0,
     awake: false, sleeping: false, flying: false, hittable: true, isBoss: false,

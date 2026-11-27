@@ -1,9 +1,9 @@
 // Damage rules in one place: who can be hurt, knockback, i-frames, deaths,
 // score, and the "noise" that wakes nearby enemies.
 
-import { PLAYER } from './tuning.js';
+import { PLAYER, GOLD, SHOP } from './tuning.js';
 import { COLORS, ELEMENT_COLOR } from './particles.js';
-import { shake, sfx, addScore, message } from './state.js';
+import { shake, sfx, addScore, addGold, message, flash, lightFlash } from './state.js';
 
 /**
  * Hurt the player. Returns true if the hit landed.
@@ -14,6 +14,8 @@ export function hurtPlayer(g, amount, opts = {}) {
   const p = g.player;
   if (!p || p.dead || g.screen !== 'playing' || g.transition) return false;
   if (!opts.ignoreInvuln && (p.invuln > 0 || p.dashT > 0)) return false;
+  // later pyramids hit harder (the dark's slow drain stays the same)
+  if (!opts.ignoreInvuln) amount *= g.diff?.damage || 1;
   p.hp = Math.max(0, p.hp - amount);
   p.hurtT = 1;
   g.fx.hurt = Math.min(1, g.fx.hurt + 0.6 + amount * 0.2);
@@ -27,8 +29,26 @@ export function hurtPlayer(g, amount, opts = {}) {
   if (!opts.ignoreInvuln) p.invuln = PLAYER.hurtInvuln;
   g.particles.burst(p.x, 1.1, p.z, 10, 3, 0.4, 0.09, COLORS.blood, { gravity: 6 });
   sfx(g, 'playerHurt', p.x, p.z);
-  if (p.hp <= 0) killPlayer(g);
+  if (p.hp <= 0) {
+    if (p.rebirth > 0) rebirth(g);
+    else killPlayer(g);
+  }
   return true;
+}
+
+/** Ankh of Rebirth: instead of dying, rise again at half health. */
+function rebirth(g) {
+  const p = g.player;
+  p.rebirth--;
+  p.hp = Math.max(1, Math.round(p.maxHp * SHOP.rebirthHeal * 2) / 2);
+  p.invuln = 2.5;
+  p.kx = p.kz = 0;
+  flash(g, 1);
+  shake(g, 0.6);
+  lightFlash(g, p.x, 1.5, p.z, [1.6, 3, 1.4], 8, 12, 1.4);
+  g.particles.burst(p.x, 1, p.z, 60, 4.5, 1.4, 0.1, [0.9, 2.4, 1.2], { up: 1.6, drag: 1.4 });
+  message(g, 'The Ankh of Rebirth shatters. You rise again!');
+  sfx(g, 'blessing', p.x, p.z);
 }
 
 function killPlayer(g) {
@@ -71,6 +91,7 @@ export function killEnemy(g, e) {
   g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });
   g.particles.burst(e.x, y, e.z, 10, 3.5, 0.6, 0.12, puff[1], { a: 0.9, drag: 2, gravity: 2 });
   sfx(g, 'enemyDie', e.x, e.z);
+  if (!e.summoned && GOLD.kill[e.type]) addGold(g, GOLD.kill[e.type]);
   if (e.score && !e.summoned) addScore(g, e.score, e.x, e.z);
   else if (e.score) addScore(g, Math.round(e.score * 0.25), e.x, e.z);
 }

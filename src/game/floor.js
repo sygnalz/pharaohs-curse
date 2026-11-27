@@ -6,7 +6,7 @@ import { buildFloorGeometry } from '../world/levelmesh.js';
 import { lineOfSight, isSolid } from '../world/collision.js';
 import { Rng, deriveSeed } from '../core/rng.js';
 import { mat4FromTRS } from '../core/math.js';
-import { FLOORS, SCORE, REWARDS } from './tuning.js';
+import { FLOORS, SCORE, REWARDS, GOLD } from './tuning.js';
 import { CELL, cellCenter, toCell } from './grid.js';
 import { createPlayer, placePlayer } from './player.js';
 import { spawnFloorEnemies } from './enemies/index.js';
@@ -18,7 +18,7 @@ import { setupBlessings } from './blessings.js';
 import { setupMovingWalls } from './movingwalls.js';
 import { clearProjectiles } from './projectiles.js';
 import { snapCamera } from './camera.js';
-import { message, sfx, shake, addScore } from './state.js';
+import { message, sfx, shake, addScore, addGold, persist } from './state.js';
 
 const EXPLORE_RADIUS = 5; // tiles
 const DOOR_OPEN_TIME = 1.3;
@@ -138,7 +138,9 @@ export function updateDoorAndStairs(g, dt) {
       sfx(g, 'stairs', p.x, p.z);
       const bonus = SCORE.floorClear * (f.index + 1) + Math.max(0, SCORE.timeBonusSeconds - g.floorTime) * SCORE.timeBonusRate;
       addScore(g, bonus, p.x, p.z);
-      message(g, `Floor cleared: +${Math.round(bonus)}`);
+      const gold = addGold(g, GOLD.floorClear * (f.index + 1));
+      message(g, `Floor cleared: +${Math.round(bonus)} score, +${gold} gold`);
+      persist(g);
       // reward: a few hit points back for every floor climbed
       const before = p.hp;
       p.hp = Math.min(p.maxHp, p.hp + REWARDS.floorHeal);

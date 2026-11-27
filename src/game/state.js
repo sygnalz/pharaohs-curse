@@ -4,7 +4,8 @@
 // window.__game.game.debug).
 
 import { createParticles } from './particles.js';
-import { CAMERA } from './tuning.js';
+import { CAMERA, PYRAMID } from './tuning.js';
+import { loadSave, writeSave } from './save.js';
 
 export function createContext({ renderer, models, input, hud, audio }) {
   return {
@@ -19,6 +20,11 @@ export function createContext({ renderer, models, input, hud, audio }) {
     floorTime: 0,
     worldTime: 0,          // always ticking, drives shaders and flicker
     score: 0,
+    save: loadSave(),      // persistent wallet / unlocks / next-run loadout (save.js)
+    runGold: 0,            // gold collected since the last title screen (all pyramids)
+    pyramid: 1,            // 1 = first pyramid; higher = tougher enemies, more gold
+    diff: { hp: 1, damage: 1, gold: 1 },
+    saveT: 0,
 
     floor: null,           // FloorData from world/generate.js
     floorIndex: 0,
@@ -81,6 +87,31 @@ export function label(g, x, y, z, text, color = '#ffd27a') {
 export function addScore(g, n, x, z) {
   g.score += Math.round(n);
   if (x !== undefined) label(g, x, 1.8, z, `+${Math.round(n)}`);
+}
+
+/** Recompute the difficulty multipliers for the current pyramid. */
+export function setPyramid(g, n) {
+  g.pyramid = Math.max(1, n | 0);
+  const k = g.pyramid - 1;
+  g.diff.hp = PYRAMID.hp ** k;
+  g.diff.damage = PYRAMID.damage ** k;
+  g.diff.gold = PYRAMID.gold ** k;
+}
+
+/** Gold straight into the saved wallet (kept even if you die), with a popup. */
+export function addGold(g, n, x, z) {
+  if (!g.save || !(n > 0)) return 0;
+  const v = Math.max(1, Math.round(n * g.diff.gold));
+  g.save.gold += v;
+  g.runGold += v;
+  if (x !== undefined) label(g, x, 2.2, z, `+${v}g`, '#ffd65a');
+  if (g.worldTime - g.saveT > 2) persist(g);
+  return v;
+}
+
+export function persist(g) {
+  g.saveT = g.worldTime;
+  if (g.save) writeSave(g.save);
 }
 
 export function shake(g, amount) {

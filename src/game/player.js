@@ -1,9 +1,9 @@
 // Player controller: movement with acceleration, 3-hit khopesh combo, dash
 // with i-frames, canopic-jar heal, the torch and its oil, pits.
 
-import { moveCircle } from '../world/collision.js';
-import { clamp, dampAngle, angleDiff, damp } from '../core/math.js';
-import { PLAYER, COMBO, DASH, TORCH, SPRINT } from './tuning.js';
+import { moveCircle, isSolid } from '../world/collision.js';
+import { clamp, dampAngle, angleDiff, damp, mat4FromTRS } from '../core/math.js';
+import { PLAYER, COMBO, DASH, TORCH, SPRINT, WEAPONS } from './tuning.js';
 import { blessMods } from './blessings.js';
 import { screenToWorld } from './camera.js';
 import { hurtPlayer, damageEnemy, forEachTarget, noise } from './combat.js';
@@ -27,6 +27,9 @@ export function createPlayer(x, z) {
     darkT: 0, lowWarned: false, refilling: false,
     stamina: SPRINT.max, maxStamina: SPRINT.max, sprinting: false, exhausted: false, staminaDelay: 0,
     bless: {},             // blessing kind -> stacks (see blessings.js)
+    weapon: 'khopesh',     // key into WEAPONS
+    hatchet: null,         // the thrown hatchet while it's in the air
+    rebirth: 0,            // Ankh of Rebirth charges
     dead: false,
     // torch light, recomputed each update
     torch: { x, y: TORCH.handHeight, z, range: TORCH.rangeFull, intensity: TORCH.intensityFull },
@@ -40,7 +43,11 @@ export function placePlayer(p, x, z) {
   p.hasKey = false;
   p.atk.step = -1; p.dashT = 0; p.slowT = 0; p.invuln = 1;
   p.stamina = p.maxStamina; p.exhausted = false; p.sprinting = false;
+  p.hatchet = null;
 }
+
+/** The equipped weapon's stats. */
+export const weaponOf = (p) => WEAPONS[p && p.weapon] || WEAPONS.khopesh;
 
 export function updatePlayer(g, dt) {
   const p = g.player, input = g.input;
@@ -61,6 +68,7 @@ export function updatePlayer(g, dt) {
   if (input.dash && p.dashCd <= 0) startDash(g, p, w, mlen);
   if (input.attack && p.dashT <= 0) requestAttack(g, p, w, mlen);
   if (input.use) tryHeal(g, p);
+  if (input.throw && p.dashT <= 0) tryThrow(g, p, w, mlen);
 
   // ----- movement -----
   if (p.dashT > 0) {
@@ -80,6 +88,7 @@ export function updatePlayer(g, dt) {
     p.vz = approach(p.vz, tz, rate * dt);
   }
   updateAttack(g, p, dt * mods.attackSpeed);
+  updateHatchet(g, p, dt);
 
   // knockback decays separately so it doesn't fight the stick
   const kd = Math.exp(-10 * dt);
@@ -144,6 +153,7 @@ function startDash(g, p, w, mlen) {
 
 // ---------------- melee combo ----------------
 function requestAttack(g, p, w, mlen) {
+  if (p.hatchet) return; // the hatchet is in the air: nothing to swing
   if (p.atk.step >= 0) {
     // buffer the next hit if we're past the start of this one
     if (p.atk.t > p.atk.dur * 0.3 && p.atk.step < 2) p.atk.queued = true;
@@ -169,14 +179,16 @@ function startSwing(g, p, step, w, mlen) {
 
   p.atk.step = step;
   p.atk.t = 0;
-  p.atk.dur = COMBO.duration[step];
+  const W = weaponOf(p);
+  p.atk.dur = W.duration[step];
   p.atk.hit = false;
   p.atk.queued = false;
   p.comboStep = step;
   // small forward lunge sells the weight of the swing
-  p.vx += Math.sin(p.facing) * COMBO.lunge[step];
-  p.vz += Math.cos(p.facing) * COMBO.lunge[step];
-  sfx(g, 'swing', p.x, p.z, 0.8, 1 + step * 0.08);
+  p.vx += Math.sin(p.facing) * W.lunge[step];
+  p.vz += Math.cos(p.facing) * W.lunge[step];
+  // quick light weapons whistle higher, heavy ones lower
+  sfx(g, 'swing', p.x, p.z, 0.8, (1 + step * 0.08) * (0.3 / Math.max(0.12, W.duration[0])) ** 0.35);
   noise(g, p.x, p.z, COMBO.noise);
 }
 
@@ -185,7 +197,7 @@ function updateAttack(g, p, dt) {
   const a = p.atk;
   if (a.step < 0) return;
   a.t += dt;
-  if (!a.hit && a.t >= a.dur * COMBO.hitAt[a.step]) {
+  if (!a.hit && a.t >= a.dur * weaponOf(p).hitAt[a.step]) {
     a.hit = true;
     swingHit(g, p, a.step);
   }
@@ -198,7 +210,8 @@ function updateAttack(g, p, dt) {
 }
 
 function swingHit(g, p, step) {
-  const range = COMBO.range[step], half = COMBO.arc[step] / 2;
+  const W = weaponOf(p);
+  const range = W.range[step], half = W.arc[step] / 2;
   const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
   let hits = 0;
   forEachTarget(g, (e) => {
@@ -208,7 +221,7 @@ function swingHit(g, p, step) {
     const a = Math.abs(angleDiff(p.facing, Math.atan2(dx, dz)));
     if (a > half && d > e.radius + 0.9) return; // anything hugging you gets hit whatever the angle
     const nx = d > 0.01 ? dx / d : fx, nz = d > 0.01 ? dz / d : fz;
-    if (damageEnemy(g, e, COMBO.damage[step] * blessMods(p).damage, nx, nz, COMBO.knockback[step])) hits++;
+    if (damageEnemy(g, e, W.damage[step] * blessMods(p).damage, nx, nz, W.knockback[step])) hits++;
   });
   if (potsHitArc(g, p.x, p.z, p.facing, range, half) > 0) shake(g, 0.12);
   // slash sparkle along the arc so whiffs still read
@@ -222,6 +235,79 @@ function swingHit(g, p, step) {
     shake(g, step === 2 ? 0.35 : 0.2);
     sfx(g, 'hit', p.x, p.z);
   }
+}
+
+// ---------------- hatchet throw ----------------
+/** Right-click / R with the hatchet: it spins out, pierces, and boomerangs back. */
+function tryThrow(g, p, w, mlen) {
+  const T = weaponOf(p).throw;
+  if (!T || p.hatchet || p.atk.step >= 0) return;
+  if (mlen > 0.2) p.facing = Math.atan2(w.x, w.z);
+  // aim assist like the swings: snap toward an enemy roughly in front
+  let best = null, bestScore = Infinity;
+  forEachTarget(g, (e) => {
+    const dx = e.x - p.x, dz = e.z - p.z, d = Math.hypot(dx, dz);
+    if (d > T.range + 1) return;
+    const a = Math.abs(angleDiff(p.facing, Math.atan2(dx, dz)));
+    if (a > 0.5) return;
+    if (d + a * 3 < bestScore) { bestScore = d + a * 3; best = e; }
+  });
+  if (best) p.facing = Math.atan2(best.x - p.x, best.z - p.z);
+  const fx = Math.sin(p.facing), fz = Math.cos(p.facing);
+  p.hatchet = { x: p.x + fx * 0.5, z: p.z + fz * 0.5, y: 1.0, vx: fx * T.speed, vz: fz * T.speed, back: false, dist: 0, t: 0, spin: 0, hit: new Set() };
+  p.comboTimer = 0;
+  sfx(g, 'swing', p.x, p.z, 1, 0.7);
+  noise(g, p.x, p.z, COMBO.noise);
+}
+
+function updateHatchet(g, p, dt) {
+  const h = p.hatchet;
+  if (!h) return;
+  const T = weaponOf(p).throw || WEAPONS.hatchet.throw;
+  h.t += dt;
+  h.spin += dt * 22;
+  if (!h.back) {
+    const nx = h.x + h.vx * dt, nz = h.z + h.vz * dt;
+    h.dist += T.speed * dt;
+    if (isSolid(g.floor, Math.floor(nx / 2), Math.floor(nz / 2)) || h.dist >= T.range) {
+      // bounce off the wall (or run out of reach) and fly home
+      h.back = true;
+      h.hit.clear();
+      if (h.dist < T.range) { sfx(g, 'hit', h.x, h.z, 0.5, 1.4); g.particles.burst(h.x, h.y, h.z, 6, 2, 0.3, 0.05, COLORS.spark, { up: 0.5 }); }
+    } else { h.x = nx; h.z = nz; }
+  } else {
+    const dx = p.x - h.x, dz = p.z - h.z, d = Math.hypot(dx, dz) || 1;
+    // flies straight back to you, ignoring walls (it's a magic hatchet)
+    h.x += (dx / d) * T.returnSpeed * dt;
+    h.z += (dz / d) * T.returnSpeed * dt;
+    h.vx = (dx / d) * T.returnSpeed; h.vz = (dz / d) * T.returnSpeed;
+    if (d < 0.7 || h.t > T.maxTime) {
+      p.hatchet = null;
+      sfx(g, 'pickup', p.x, p.z, 0.35, 0.6);
+      return;
+    }
+  }
+  // pierce: each enemy can be hit once on the way out and once on the way back
+  const dmg = T.damage * blessMods(p).damage;
+  forEachTarget(g, (e) => {
+    if (h.hit.has(e)) return;
+    const dx = e.x - h.x, dz = e.z - h.z;
+    if (dx * dx + dz * dz > (T.radius + e.radius) ** 2) return;
+    h.hit.add(e);
+    const l = Math.hypot(h.vx, h.vz) || 1;
+    if (damageEnemy(g, e, dmg, h.vx / l, h.vz / l, T.knockback)) { shake(g, 0.15); sfx(g, 'hit', h.x, h.z, 0.8); }
+  });
+  potsHitArc(g, h.x, h.z, 0, T.radius, Math.PI);
+  if (Math.random() < 0.6) g.particles.spawn(h.x, h.y, h.z, 0, 0, 0, 0.25, 0.06, 0.01, 1.6, 1.1, 0.5, 0.5);
+}
+
+/** The spinning hatchet in flight. */
+export function drawHatchet(g, out, takeMat, anim) {
+  const h = g.player && g.player.hatchet;
+  if (!h) return;
+  anim.t = h.t; anim.move = 0; anim.attack = 0; anim.hurt = 0; anim.state = 'spin';
+  // drawn oversized so it reads from the high camera while it spins
+  g.models.draw('hatchet', mat4FromTRS(takeMat(), h.x, h.y, h.z, h.spin, 1.6), anim, out);
 }
 
 // ---------------- heal ----------------
@@ -340,8 +426,11 @@ export function drawPlayer(g, mat, anim, out) {
   anim.attack = a.step >= 0 ? Math.min(1, a.t / a.dur) : 0;
   anim.hurt = p.hurtT;
   anim.state = p.dead ? 'dead' : p.dashT > 0 ? 'dash' : a.step >= 0 ? `attack${a.step + 1}` : p.moveAmt > 0.1 ? 'run' : 'idle';
+  anim.unarmed = !!p.hatchet; // the hatchet is in the air
   const start = out.length;
-  g.models.draw('player', mat, anim, out);
+  const model = weaponOf(p).model;
+  g.models.draw(g.models.has && !g.models.has(model) ? 'player' : model, mat, anim, out);
+  anim.unarmed = false;
   // blink while invulnerable after a hit
   if (p.invuln > 0 && p.dashT <= 0 && !p.dead && Math.sin(g.worldTime * 40) > 0) highlightDraws(out, start, 0.6, null);
 }

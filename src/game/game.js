@@ -11,8 +11,9 @@
 
 import { randomSeed } from '../core/rng.js';
 import { smoothstep, damp } from '../core/math.js';
-import { FLOORS, STATES } from './tuning.js';
-import { createContext, ageFeeds, message, sfx } from './state.js';
+import { FLOORS, STATES, BLESSINGS, SHOP, TORCH, PLAYER, SPRINT } from './tuning.js';
+import { createContext, ageFeeds, message, sfx, setPyramid, persist } from './state.js';
+import { blessMods } from './blessings.js';
 import { loadFloor, updateExplored, updateDoorAndStairs } from './floor.js';
 import { updatePlayer } from './player.js';
 import { updateEnemies } from './enemies/index.js';
@@ -30,8 +31,13 @@ import { createHudStateBuilder } from './hudstate.js';
 
 const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 
-export function createGame({ renderer, models, input, hud, audio }) {
+/**
+ * menu: true when a DOM menu drives the title / end screens (main.js). Without
+ * it (the Node self-test) any key starts a run, as in the original design.
+ */
+export function createGame({ renderer, models, input, hud, audio, menu = false }) {
   const g = createContext({ renderer, models, input, hud, audio });
+  g.menu = menu;
   const frameBuilder = createFrameBuilder();
   const hudBuilder = createHudStateBuilder();
 
@@ -49,6 +55,10 @@ export function createGame({ renderer, models, input, hud, audio }) {
 
   /** The title screen shows a real (random) floor slowly drifting by. */
   function enterTitle() {
+    if (g.player) recordBest();
+    persist(g);
+    g.runGold = 0;
+    setPyramid(g, 1);
     g.runSeed = randomSeed();
     g.player = null;
     loadFloor(g, 0);
@@ -62,6 +72,8 @@ export function createGame({ renderer, models, input, hud, audio }) {
   }
 
   function newRun() {
+    setPyramid(g, 1);
+    g.runGold = 0;
     g.runSeed = randomSeed();
     g.score = 0;
     g.time = 0;
@@ -75,6 +87,56 @@ export function createGame({ renderer, models, input, hud, audio }) {
     g.fx.desat = 0;
     g.fx.hurt = 0;
     startFloor(0);
+    applyLoadout();
+  }
+
+  /** Equip the saved weapon and use up the one-run items bought in the shop. */
+  function applyLoadout() {
+    const p = g.player, save = g.save;
+    if (!p || !save) return;
+    p.weapon = save.owned.includes(save.equipped) ? save.equipped : 'khopesh';
+    const lo = save.loadout;
+    let any = false;
+    for (const [k, n] of Object.entries(lo.bless || {})) {
+      if (!BLESSINGS[k] || !n) continue;
+      p.bless[k] = Math.min(BLESSINGS[k].max, (p.bless[k] || 0) + n);
+      if (k === 'vigor') { p.maxHp += BLESSINGS.vigor.hp * n; p.hp = p.maxHp; }
+      any = true;
+    }
+    p.maxStamina = p.stamina = SPRINT.max * blessMods(p).stamina;
+    if (lo.jars) { p.jars = Math.min(PLAYER.maxJars, p.jars + lo.jars); any = true; }
+    if (lo.oil) { p.maxOil = p.oil = TORCH.maxOil * (1 + SHOP.oilBonus); any = true; }
+    if (lo.rebirth) { p.rebirth = 1; any = true; }
+    if (lo.map && g.explored) { g.explored.fill(1); any = true; }
+    if (any) message(g, 'Your supplies from the bazaar are packed.');
+    save.loadout = { bless: {}, jars: 0, oil: false, map: false, rebirth: false };
+    persist(g);
+  }
+
+  /** After beating the Pharaoh: a new, tougher pyramid; you keep everything. */
+  function continuePyramid() {
+    if (g.screen !== 'victory') return;
+    recordBest();
+    setPyramid(g, g.pyramid + 1);
+    g.runSeed = randomSeed();
+    g.victoryT = 0;
+    g.dying = 0;
+    g.transition = null;
+    g.messages.length = 0;
+    g.labels.length = 0;
+    g.fx.desat = 0;
+    const p = g.player;
+    if (p) { p.oil = p.maxOil; p.dead = false; }
+    startFloor(0);
+    message(g, `Pyramid ${g.pyramid}: the dead here are stronger, and richer.`);
+    persist(g);
+  }
+
+  function recordBest() {
+    const b = g.save?.best;
+    if (!b) return;
+    b.score = Math.max(b.score, Math.floor(g.score));
+    b.pyramid = Math.max(b.pyramid, g.pyramid);
   }
 
   function startFloor(index) {
@@ -130,7 +192,7 @@ export function createGame({ renderer, models, input, hud, audio }) {
       g.dying += dt;
       simDt = dt * STATES.deathTimeScale;
       g.fx.desat = Math.min(0.85, g.dying / STATES.deathSlowmo);
-      if (g.dying >= STATES.deathSlowmo) { setScreen('dead'); setMusic('none'); return; }
+      if (g.dying >= STATES.deathSlowmo) { setScreen('dead'); setMusic('none'); recordBest(); persist(g); return; }
     }
 
     // hit-stop: freeze the simulation for a few frames on a solid hit
@@ -142,6 +204,9 @@ export function createGame({ renderer, models, input, hud, audio }) {
       if (g.victoryT > 0.6) {
         setScreen('victory');
         setMusic('victory');
+        if (g.save) g.save.best.wins++;
+        recordBest();
+        persist(g);
         const bonus = Math.max(0, 1800 - g.time) * 2;
         g.score += Math.round(bonus);
       }
@@ -160,7 +225,7 @@ export function createGame({ renderer, models, input, hud, audio }) {
         g.camera.x += Math.cos(g.worldTime * 0.13) * dt * 1.2;
         g.camera.z += Math.sin(g.worldTime * 0.09) * dt * 1.2;
         g.fx.fade = damp(g.fx.fade, 0.75, 1.5, dt);
-        if (input.anyKey && g.screenTime > 0.25) { sfx(g, 'uiSelect'); newRun(); }
+        if (!g.menu && input.anyKey && g.screenTime > 0.25) { sfx(g, 'uiSelect'); newRun(); }
         break;
       case 'floorIntro':
         g.fx.fade = smoothstep(0.2, STATES.introTime, g.screenTime);
@@ -171,15 +236,16 @@ export function createGame({ renderer, models, input, hud, audio }) {
         updatePlaying(dt);
         break;
       case 'paused':
-        if ((input.pause || input.anyKey) && g.screenTime > 0.1) { setScreen('playing'); sfx(g, 'uiSelect'); }
+        // with the menu, only Esc/Start (or its Resume button) resumes; any key would fight the buttons
+        if ((input.pause || (!g.menu && input.anyKey)) && g.screenTime > 0.1) { setScreen('playing'); sfx(g, 'uiSelect'); }
         break;
       case 'dead':
         g.fx.fade = damp(g.fx.fade, 0.45, 2, dt);
-        if (input.anyKey && g.screenTime > 1) { sfx(g, 'uiSelect'); newRun(); }
+        if (!g.menu && input.anyKey && g.screenTime > 1) { sfx(g, 'uiSelect'); newRun(); }
         break;
       case 'victory':
         g.fx.fade = damp(g.fx.fade, 0.8, 1, dt);
-        if (input.anyKey && g.screenTime > 2) { sfx(g, 'uiSelect'); enterTitle(); }
+        if (!g.menu && input.anyKey && g.screenTime > 2) { sfx(g, 'uiSelect'); enterTitle(); }
         break;
     }
 
@@ -195,6 +261,7 @@ export function createGame({ renderer, models, input, hud, audio }) {
     g.fx.hurt = Math.max(0, g.fx.hurt - dt * 1.8);
     g.fx.flash = Math.max(0, g.fx.flash - dt * 1.5);
     if (g.dying <= 0) g.fx.desat = Math.max(0, g.fx.desat - dt);
+    input.setThrowVisible?.(!!(g.player && g.screen !== 'title' && g.player.weapon === 'hatchet'));
     if (g.player && g.screen !== 'title') audio?.setListener?.(g.player.x, g.player.z);
     else audio?.setListener?.(g.camera.x, g.camera.z);
   }
@@ -203,6 +270,13 @@ export function createGame({ renderer, models, input, hud, audio }) {
 
   return {
     update,
+    // menu actions (ui/menu.js)
+    startRun: () => { if (g.screen === 'title' || g.screen === 'dead') { sfx(g, 'uiSelect'); newRun(); } },
+    backToTitle: () => { if (g.screen === 'victory' || g.screen === 'dead' || g.screen === 'paused') { sfx(g, 'uiSelect'); enterTitle(); } },
+    continuePyramid: () => { sfx(g, 'uiSelect'); continuePyramid(); },
+    saveNow: () => persist(g),
+    getSave: () => g.save,
+    resume: () => { if (g.screen === 'paused') { setScreen('playing'); sfx(g, 'uiSelect'); } },
     renderFrame: () => frameBuilder.build(g),
     hudState: () => hudBuilder.build(g, STATES.introTime),
     debug: g, // console access: window.__game.game.debug

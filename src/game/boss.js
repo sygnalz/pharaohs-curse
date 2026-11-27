@@ -6,12 +6,12 @@
 // Every attack is telegraphed on the ground before it lands.
 
 import { mat4FromTRS } from '../core/math.js';
-import { BOSS, PLAYER } from './tuning.js';
+import { BOSS, PLAYER, GOLD } from './tuning.js';
 import { makeEnemy, sense, steerTo, slowDown, moveEnemy, facePlayer, faceVelocity, setState, tickTimers } from './enemies/common.js';
 import { spawnEnemy } from './enemies/index.js';
 import { spawnShot, spawnRing, spawnStrike, clearProjectiles } from './projectiles.js';
 import { killEnemy, hurtPlayer } from './combat.js';
-import { message, sfx, shake, flash, addScore, lightFlash } from './state.js';
+import { message, sfx, shake, flash, addScore, addGold, persist, lightFlash } from './state.js';
 import { COLORS } from './particles.js';
 import { highlightDraws } from './player.js';
 import { cellCenter, toCell, inRoom, freeSpotNear } from './grid.js';
@@ -222,7 +222,9 @@ function startDeath(g, e) {
   sfx(g, 'bossRoar', e.x, e.z, 1, 0.7);
   shake(g, 1);
   message(g, 'The Pharaoh crumbles to dust!');
-  addScore(g, BOSS.score, e.x, e.z);
+  addScore(g, BOSS.score);
+  addGold(g, GOLD.boss, e.x, e.z);
+  persist(g);
 }
 
 function updateDeath(g, e, dt) {

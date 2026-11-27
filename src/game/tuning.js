@@ -21,9 +21,11 @@ export const PLAYER = {
   stepInterval: 0.32,
 };
 
-// Three-hit khopesh combo. Arrays are indexed by combo step.
+// Combo timing shared by every weapon. Per-weapon numbers (damage, reach,
+// arc, speed) live in WEAPONS below; the arrays here are the khopesh's and
+// are kept for reference / older code. Damage scale (round 4): khopesh = 40.
 export const COMBO = {
-  damage: [1, 1, 2],
+  damage: [40, 40, 60],
   range: [2.15, 2.15, 2.5],        // reach from the player's centre (round 3: was 1.75/2.1)
   arc: [2.5, 2.5, 3.1],            // full swing arc in radians (round 3: was 2.0/2.6)
   pad: 0.25,                       // extra forgiveness added to every enemy's hit radius
@@ -75,10 +77,10 @@ export const CAMERA = {
 export const WAKE = { range: 6, losInterval: 0.25, repath: 0.35, loseTime: 3.5, loseRange: 15, scarabRange: 4.5 };
 
 export const ENEMY = {
-  mummy: { hp: 5, speed: 1.8, radius: 0.45, damage: 1, wakeRange: 3.2, attackRange: 1.45, windup: 0.45, lungeSpeed: 6, lungeTime: 0.22, cooldown: 1.4, score: 100 },
-  bat: { hp: 1, speed: 7, radius: 0.3, damage: 0.5, orbit: 3.4, swoopEvery: [1.2, 2.4], retreat: 0.8, score: 50 },
-  scarab: { hp: 1, speed: 4.6, radius: 0.2, damage: 0.5, nibbleCooldown: 1.3, perSpawn: 1, score: 20 },
-  spirit: { hp: 4, speed: 3.2, radius: 0.4, near: 4, far: 7, cooldown: [2.2, 3.4], score: 150 },
+  mummy: { hp: 160, speed: 1.8, radius: 0.45, damage: 1, wakeRange: 3.2, attackRange: 1.45, windup: 0.45, lungeSpeed: 6, lungeTime: 0.22, cooldown: 1.4, score: 100 },
+  bat: { hp: 40, speed: 7, radius: 0.3, damage: 0.5, orbit: 3.4, swoopEvery: [1.2, 2.4], retreat: 0.8, score: 50 },
+  scarab: { hp: 40, speed: 4.6, radius: 0.2, damage: 0.5, nibbleCooldown: 1.3, perSpawn: 1, score: 20 },
+  spirit: { hp: 140, speed: 3.2, radius: 0.4, near: 4, far: 7, cooldown: [2.2, 3.4], score: 150 },
 };
 
 export const SPIRIT_ATTACK = {
@@ -89,7 +91,7 @@ export const SPIRIT_ATTACK = {
 };
 
 export const BOSS = {
-  hp: 60,
+  hp: 2000,
   radius: 0.95,
   speed: [1.5, 1.9, 2.5],
   summonEvery: 12,
@@ -111,7 +113,8 @@ export const TRAP = {
   plateRearm: 2,
   arrowSpeed: 16,
   arrowDamage: 1,
-  arrowEnemyDamage: 2,
+  arrowEnemyDamage: 80,
+  spikesEnemyDamage: 40,
   spikesDown: 1.6,     // seconds fully retracted
   spikesWarn: 0.4,     // tips poke out before they shoot up
   spikesUp: 1.2,
@@ -198,3 +201,64 @@ export const MOVING_WALL = {
   moveTime: 0.45,        // rise / sink duration
   minStartDist: 7,       // tiles from the start cell
 };
+
+// ---------------------------------------------------------------------------
+// Round 4: weapons, gold, the shop, and repeat pyramids.
+
+// Arrays are indexed by combo step (3-hit combo). `model` is the player model
+// drawn while it's equipped. Damage scale: enemy HP was rescaled to match
+// (a mummy takes about four khopesh hits, as before).
+export const WEAPONS = {
+  khopesh: {
+    name: 'Khopesh', price: 0, model: 'player',
+    desc: 'Balanced bronze sickle-sword. Your trusty starter.',
+    damage: [40, 40, 60], range: [2.15, 2.15, 2.5], arc: [2.5, 2.5, 3.1],
+    duration: [0.3, 0.3, 0.42], hitAt: [0.35, 0.35, 0.45], knockback: [5, 5, 10], lunge: [3, 3, 4.5],
+  },
+  knuckles: {
+    name: 'Brass Knuckles', price: 3000, model: 'player_knuckles',
+    desc: 'Slower, slightly shorter reach, hits harder. 55 damage.',
+    damage: [55, 55, 70], range: [1.85, 1.85, 2.05], arc: [2.2, 2.2, 2.6],
+    duration: [0.39, 0.39, 0.55], hitAt: [0.4, 0.4, 0.5], knockback: [6, 6, 12], lunge: [2.5, 2.5, 4],
+  },
+  daggers: {
+    name: 'Twin Daggers', price: 5000, model: 'player_daggers',
+    desc: 'Very short reach, much faster strikes. 15 damage.',
+    damage: [15, 15, 20], range: [1.45, 1.45, 1.6], arc: [2.3, 2.3, 2.8],
+    duration: [0.14, 0.14, 0.2], hitAt: [0.35, 0.35, 0.45], knockback: [2, 2, 4], lunge: [2, 2, 3],
+  },
+  hatchet: {
+    name: 'Hatchet', price: 8000, model: 'player_hatchet',
+    desc: 'Swing it (35) or throw it with right-click / R (45). It flies back to you.',
+    damage: [35, 35, 45], range: [2.05, 2.05, 2.35], arc: [2.4, 2.4, 2.9],
+    duration: [0.33, 0.33, 0.46], hitAt: [0.35, 0.35, 0.45], knockback: [5, 5, 10], lunge: [3, 3, 4.5],
+    // thrown: flies out, pierces, comes back like a boomerang
+    throw: { damage: 45, speed: 15, range: 9, returnSpeed: 17, radius: 0.55, knockback: 6, maxTime: 4 },
+  },
+};
+export const WEAPON_ORDER = ['khopesh', 'knuckles', 'daggers', 'hatchet'];
+
+// Gold: a full winning run is worth roughly 2,500 (before the pyramid bonus).
+export const GOLD = {
+  // (a run holds ~100 treasure piles and ~4,000 gold if you take everything;
+  //  a typical winning run collects about 2,500)
+  treasure: [15, 30],                // per treasure pile
+  kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12 },
+  floorClear: 30,                    // × the floor number
+  boss: 400,
+};
+
+// Shop prices (one-run items are used up by the next run).
+export const SHOP = {
+  blessing: 800,
+  maxBlessings: 3,                   // pre-run blessings per run
+  jar: 300,
+  oil: 400,
+  oilBonus: 0.5,                     // lamp oil: +50% torch capacity
+  map: 500,
+  rebirth: 2000,
+  rebirthHeal: 0.5,                  // Ankh of Rebirth revives at this fraction of max HP
+};
+
+// Each extra pyramid compounds these on top of the previous one.
+export const PYRAMID = { hp: 1.35, damage: 1.2, gold: 1.5 };

@@ -4,7 +4,7 @@
 import { mat4, mat4FromTRS } from '../core/math.js';
 import { THEMES } from '../core/materials.js';
 import { writeFrameCamera } from './camera.js';
-import { drawPlayer } from './player.js';
+import { drawPlayer, drawHatchet } from './player.js';
 import { drawEnemies, enemyLights } from './enemies/index.js';
 import { drawBoss, bossLights } from './boss.js';
 import { drawTraps } from './traps.js';
@@ -89,6 +89,7 @@ export function createFrameBuilder() {
       drawShots(g, draws, takeMat, anim);
       if (g.player && g.screen !== 'title') {
         drawPlayer(g, mat4FromTRS(takeMat(), g.player.x, g.player.y, g.player.z, g.player.facing), anim, draws);
+        drawHatchet(g, draws, takeMat, anim);
       }
       buildLights(g, theme);
     }

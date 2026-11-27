@@ -121,7 +121,7 @@ function updateSpikes(g, t, p, dt) {
   for (const e of g.enemies) {
     if (e.dead || e.flying || e.isBoss || !onCell(e, t.gx, t.gz)) continue;
     const last = t.hitCd.get(e) || -10;
-    if (g.floorTime - last > 1) { t.hitCd.set(e, g.floorTime); damageEnemy(g, e, 1, 0, 0, 0); }
+    if (g.floorTime - last > 1) { t.hitCd.set(e, g.floorTime); damageEnemy(g, e, TRAP.spikesEnemyDamage, 0, 0, 0); }
   }
 }
 

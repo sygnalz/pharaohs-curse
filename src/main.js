@@ -7,6 +7,7 @@ import { createInput } from './ui/input.js';
 import { createHud } from './ui/hud.js';
 import { createAudio } from './audio/audio.js';
 import { createGame } from './game/game.js';
+import { createMenu } from './ui/menu.js';
 
 const MAX_DT = 0.05; // clamp long frames (tab switches, hitches) so physics stays stable
 const DEFAULT_DETAIL = 'sharp';
@@ -27,7 +28,8 @@ function start() {
   const input = createInput(document.body);
   const hud = createHud(hudCanvas);
   const audio = createAudio();
-  const game = createGame({ renderer, models, input, hud, audio });
+  const game = createGame({ renderer, models, input, hud, audio, menu: true });
+  const menu = createMenu(game);
 
   const resize = () => {
     const w = window.innerWidth, h = window.innerHeight, dpr = window.devicePixelRatio || 1;
@@ -63,7 +65,9 @@ function start() {
       input.poll();
       game.update(dt);
       renderer.render(game.renderFrame());
-      hud.draw(game.hudState(), dt);
+      const hs = game.hudState();
+      hud.draw(hs, dt);
+      menu.update(hs, dt);
     } catch (err) {
       console.error(err);
       showFatal(`Something broke:\n${err && err.message}`);
@@ -74,7 +78,8 @@ function start() {
   requestAnimationFrame(frame);
 
   // Handy for debugging from the browser console.
-  window.__game = { renderer, models, input, hud, audio, game };
+  window.__game = { renderer, models, input, hud, audio, game, menu };
+  window.addEventListener('pagehide', () => game.saveNow());
 }
 
 try {

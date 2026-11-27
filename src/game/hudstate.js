@@ -15,6 +15,7 @@ export function createHudStateBuilder() {
     screen: 'title', title: "Pharaoh's Curse", seed: 0,
     floor: floorInfo, player: playerInfo, boss: null,
     score: 0, time: 0, messages: [], labels, intro: 0, touch: false,
+    gold: 0, runGold: 0, pyramid: 1, menu: false,
   };
 
   function build(g, introTime) {
@@ -22,6 +23,10 @@ export function createHudStateBuilder() {
     state.seed = g.runSeed;
     state.touch = !!g.input?.isTouch;
     state.score = g.score;
+    state.gold = g.save ? g.save.gold : 0;
+    state.runGold = g.runGold;
+    state.pyramid = g.pyramid;
+    state.menu = !!g.menu;
     state.time = g.time;
     state.messages = g.messages;
     state.intro = g.screen === 'floorIntro' ? Math.min(1, g.screenTime / introTime) : g.screen === 'playing' ? 1 : 0;

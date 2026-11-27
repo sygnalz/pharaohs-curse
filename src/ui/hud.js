@@ -50,6 +50,7 @@ export function createHud(canvas) {
   let bossShown = 0, bossGhost = 1;          // smoothed boss bar values
   let bossShownName = '';
   let staminaAlpha = 1;
+  let lastGold = 0, goldPulse = 0;
   const sand = [];                           // title-screen sand grains
   const shimmerCanvas = document.createElement('canvas');
   const shimmerCtx = shimmerCanvas.getContext('2d');
@@ -386,11 +387,12 @@ export function createHud(canvas) {
     const total = f.total ?? 7;
     const name = f.name || THEMES[idx]?.name || '';
     const accent = cssColor(THEMES[idx]?.accent || [1, 0.7, 0.3]);
-    const line1 = `FLOOR ${toRoman(idx + 1)} / ${toRoman(total)}`;
+    const line1 = `${(state.pyramid || 1) > 1 ? `PYRAMID ${toRoman(state.pyramid)} · ` : ''}FLOOR ${toRoman(idx + 1)} / ${toRoman(total)}`;
     const w1 = textWidth(line1, 15, SERIF, 'bold', 2);
     const w2 = textWidth(name, 12, SERIF, 'italic');
     const w = Math.max(w1, w2) + R(40 * u);
     const h = R(46 * u);
+    cx = clamp(cx, R(12 * u) + w / 2, W - R(12 * u) - w / 2); // never off-screen on narrow layouts
     panel(cx - w / 2, y, w, h, { studs: true });
     text(line1, cx, y + R(20 * u), { size: 15, align: 'center', color: GOLD, weight: 'bold', spacing: 2 });
     text(name, cx, y + R(37 * u), { size: 12, align: 'center', color: accent, weight: 'italic' });
@@ -402,12 +404,24 @@ export function createHud(canvas) {
     const w = textWidth(str, 16, MONO, 'bold') + R(46 * u);
     const h = R(28 * u);
     panel(rightX - w, y, w, h, { studs: false });
-    // tiny gold coin glyph
+    // score: a small lapis diamond (gold coins are the money, below)
     const cx = rightX - w + R(14 * u), cy = y + h / 2;
+    ctx.fillStyle = '#6f8cff';
+    diamond(cx, cy, R(6 * u));
+    text(str, rightX - R(10 * u), y + h / 2 + R(1 * u), { size: 16, family: MONO, weight: 'bold', color: TEXT, align: 'right', baseline: 'middle' });
+    return { w, h };
+  }
+
+  /** Gold wallet (what the shop spends). */
+  function drawGold(state, rightX, y) {
+    const str = Math.floor(state.gold || 0).toLocaleString('en-US');
+    const w = Math.max(textWidth(str, 16, MONO, 'bold') + R(46 * u), R(110 * u));
+    const h = R(28 * u);
+    panel(rightX - w, y, w, h, { studs: false });
+    const cx = rightX - w + R(14 * u), cy = y + h / 2;
+    const pulse = goldPulse > 0 ? 1 + goldPulse * 0.4 : 1;
     ctx.fillStyle = GOLD;
-    ctx.beginPath();
-    ctx.arc(R(cx), R(cy), R(6 * u), 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(R(cx), R(cy), R(6 * u * pulse), 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#7a5418';
     ctx.fillRect(R(cx - u), R(cy - 3 * u), Math.max(1, R(2 * u)), R(6 * u));
     text(str, rightX - R(10 * u), y + h / 2 + R(1 * u), { size: 16, family: MONO, weight: 'bold', color: GOLD_LIGHT, align: 'right', baseline: 'middle' });
@@ -622,7 +636,10 @@ export function createHud(canvas) {
     st.h += drawBlessings(state, m, m + st.h + R(6 * u));
     const mapSize = R(clamp(Math.min(W, H) * 0.26, 104 * u, 230 * u));
     drawMinimap(state, W - m - mapSize, m, mapSize);
-    drawScore(state, W - m, m + mapSize + R(6 * u));
+    const sc = drawScore(state, W - m, m + mapSize + R(6 * u));
+    if (state.gold !== lastGold) { if (state.gold > lastGold) goldPulse = 1; lastGold = state.gold; }
+    goldPulse = Math.max(0, goldPulse - dt * 3);
+    drawGold(state, W - m, m + mapSize + R(10 * u) + sc.h);
     if (narrow) drawFloorBanner(state, m + st.w / 2, m + st.h + R(8 * u));
     else drawFloorBanner(state, W / 2, m);
     const touch = state.touch ?? coarsePointer;
@@ -768,6 +785,7 @@ export function createHud(canvas) {
     divider(W / 2, R(cy + size * u * 0.62), Math.min(W * 0.35, 200 * u));
     text('A descent upward through seven cursed floors', W / 2, cy + size * u * 0.62 + R(26 * u), { size: 14, align: 'center', color: 'rgba(243,230,196,0.8)', weight: 'italic' });
 
+    if (state.menu) { vignette(0.6); return; } // the DOM menu (ui/menu.js) draws the buttons
     const blink = 0.55 + 0.45 * Math.sin(time * 3);
     ctx.globalAlpha = blink;
     const touch = state.touch ?? coarsePointer;
@@ -812,6 +830,7 @@ export function createHud(canvas) {
     const w = R(Math.min(W * 0.9, 480 * u)), h = R(150 * u);
     const cy = H * 0.42 - (1 - a) * 10 * u;
     card(W / 2, cy, w, h);
+    if ((state.pyramid || 1) > 1) text(`PYRAMID ${toRoman(state.pyramid)}`, W / 2, cy - R(52 * u), { size: 13, align: 'center', color: '#ff9a6a', weight: 'bold', spacing: 4 });
     text(`FLOOR ${toRoman(idx + 1)}`, W / 2, cy - R(20 * u), { size: 40, align: 'center', color: GOLD_LIGHT, weight: 'bold', spacing: 6 });
     divider(W / 2, R(cy + 6 * u), w * 0.36, accent);
     let ns = 20;
@@ -845,7 +864,7 @@ export function createHud(canvas) {
       }
       ctx.restore();
     }
-    const cy = H * 0.36;
+    const cy = state.menu ? H * 0.2 : H * 0.36; // leave room for the menu buttons below
     const headline = kind === 'dead' ? 'THE CURSE CLAIMS YOU' : 'THE PHARAOH SLEEPS AGAIN';
     if (kind === 'dead') {
       let size = 44;
@@ -859,7 +878,8 @@ export function createHud(canvas) {
     divider(W / 2, R(cy + 40 * u), dw, kind === 'dead' ? '#b04030' : GOLD);
 
     // Stats card
-    const rows = [['SCORE', String(Math.floor(state.score || 0))]];
+    const rows = [['SCORE', String(Math.floor(state.score || 0))], ['GOLD EARNED', Math.floor(state.runGold || 0).toLocaleString('en-US')]];
+    if ((state.pyramid || 1) > 1) rows.push(['PYRAMID', toRoman(state.pyramid)]);
     if (kind === 'dead') {
       const f = state.floor || {};
       rows.push(['FLOOR REACHED', `${toRoman((f.index ?? 0) + 1)} — ${f.name || THEMES[f.index ?? 0]?.name || ''}`]);
@@ -873,9 +893,9 @@ export function createHud(canvas) {
       const vw = textWidth(v, vs, MONO, 'bold');
       if (vw > W * 0.9) vs *= (W * 0.9) / vw;
       text(v, W / 2, y + R(26 * u), { size: vs, align: 'center', family: MONO, color: TEXT, weight: 'bold' });
-      y += R(62 * u);
+      y += R((state.menu ? 52 : 62) * u);
     }
-    if (screenTime > 1.2) {
+    if (screenTime > 1.2 && !state.menu) {
       ctx.globalAlpha = a * (0.55 + 0.45 * Math.sin(time * 3));
       const touch = state.touch ?? coarsePointer;
       text(touch ? 'TAP TO CONTINUE' : 'PRESS ANY KEY', W / 2, Math.max(y + R(20 * u), H * 0.82), { size: 16, align: 'center', color: GOLD_LIGHT, weight: 'bold', spacing: 3 });

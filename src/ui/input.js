@@ -16,6 +16,7 @@ const ACTION_KEYS = {
   KeyK: 'dash', KeyL: 'dash',
   // Shift is held for sprint (see SPRINT_KEYS), not an edge action
   KeyE: 'use', KeyQ: 'use',
+  KeyR: 'throw',
   Escape: 'pause', KeyP: 'pause',
 };
 
@@ -26,7 +27,7 @@ const PAD = { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, LT: 6, RT: 7, BACK: 8, L3: 1
 const PAD_ACTIONS = {
   [PAD.A]: 'attack', [PAD.X]: 'attack',
   [PAD.B]: 'dash', [PAD.RB]: 'dash',
-  [PAD.Y]: 'use', [PAD.LB]: 'use',
+  [PAD.Y]: 'use', [PAD.LB]: 'throw',
   [PAD.START]: 'pause',
 };
 
@@ -40,6 +41,8 @@ const ICONS = {
   // Khopesh: straight grip, then a sickle-shaped blade.
   attack: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 38 L20 32 M17 41 L11 35 M20 32 C24 28 24 22 21 17 C18 12 21 7 28 7 C36 7 41 14 39 22 C37 16 32 13 28 15 C26 16 27 20 28 23 C30 28 27 33 22 34 Z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   // Double chevron (dash).
+  // Spinning hatchet (throw).
+  throw: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M14 36 L30 14 M26 10 C33 8 39 12 40 19 L31 21 Z M8 26 A16 16 0 0 0 22 42" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   // Running figure lines (sprint).
   sprint: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 16 H20 M5 24 H17 M8 32 H20 M26 10 L40 24 L26 38" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
   dash: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 12 L24 24 L12 36 M24 12 L36 24 L24 36" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
@@ -66,6 +69,8 @@ const STYLE = `
 .pc-btn svg { width: 56%; height: 56%; }
 .pc-btn.pc-pressed { transform: scale(0.92); color: #fff1c4; background: radial-gradient(circle at 50% 40%, rgba(232,184,74,0.55), rgba(60,40,10,0.75)); }
 .pc-attack { width: 84px; height: 84px; right: calc(28px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); }
+.pc-throw { width: 58px; height: 58px; right: calc(128px + env(safe-area-inset-right)); bottom: calc(190px + env(safe-area-inset-bottom)); display: none; }
+.pc-touch.pc-has-throw .pc-throw { display: flex; }
 .pc-sprint { width: 58px; height: 58px; right: calc(128px + env(safe-area-inset-right)); bottom: calc(112px + env(safe-area-inset-bottom)); }
 .pc-dash { width: 62px; height: 62px; right: calc(124px + env(safe-area-inset-right)); bottom: calc(30px + env(safe-area-inset-bottom)); }
 .pc-use { width: 58px; height: 58px; right: calc(40px + env(safe-area-inset-right)); bottom: calc(138px + env(safe-area-inset-bottom)); }
@@ -74,7 +79,7 @@ const STYLE = `
 
 export function createInput(rootElement = document.body) {
   const held = new Set();                      // keyboard codes currently down
-  const pending = { attack: false, dash: false, use: false, pause: false, anyKey: false };
+  const pending = { attack: false, dash: false, use: false, pause: false, throw: false, anyKey: false };
   let mouseHeld = false;
   let touchAttackHeld = false;
   let touchSprintHeld = false;
@@ -85,12 +90,14 @@ export function createInput(rootElement = document.body) {
 
   const input = {
     move: { x: 0, y: 0 },
-    attack: false, dash: false, use: false, pause: false, anyKey: false,
+    attack: false, dash: false, use: false, pause: false, throw: false, anyKey: false,
     attackHeld: false,
     sprintHeld: false,
     isTouch: false,
     poll,
     destroy,
+    /** Show the touch throw button only when a throwable weapon is equipped. */
+    setThrowVisible: (v) => overlay.classList.toggle('pc-has-throw', !!v),
   };
 
   // ---------- DOM: style + touch overlay ----------
@@ -108,7 +115,7 @@ export function createInput(rootElement = document.body) {
   overlay.appendChild(joyEl);
 
   const buttons = {};
-  for (const name of ['attack', 'dash', 'sprint', 'use', 'pause']) {
+  for (const name of ['attack', 'dash', 'sprint', 'throw', 'use', 'pause']) {
     const b = document.createElement('div');
     b.className = `pc-btn pc-${name}`;
     b.innerHTML = ICONS[name];
@@ -160,6 +167,7 @@ export function createInput(rootElement = document.body) {
     if (e.pointerType === 'mouse') {
       if (isUiTarget(e.target)) return;
       if (e.button === 0) { mouseHeld = true; press('attack'); }
+      else if (e.button === 2) press('throw');
       else pending.anyKey = true;
       return;
     }
@@ -299,7 +307,7 @@ export function createInput(rootElement = document.body) {
     input.move.x = mx;
     input.move.y = my;
 
-    for (const k of ['attack', 'dash', 'use', 'pause', 'anyKey']) {
+    for (const k of ['attack', 'dash', 'use', 'pause', 'throw', 'anyKey']) {
       input[k] = pending[k];
       pending[k] = false;
     }

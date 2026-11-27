@@ -23,7 +23,8 @@ Then open http://localhost:8000.
 | Attack (3-hit combo) | J / Space / left click | A / X | strike button |
 | Sprint (hold; uses stamina) | Shift | LT / RT / L3 | sprint button |
 | Dash (brief invulnerability) | K / L | B / RB | dash button |
-| Drink canopic jar (heal) | E / Q | Y / LB | heal button |
+| Throw hatchet (Hatchet only) | R / right click | LB | throw button |
+| Drink canopic jar (heal) | E / Q | Y | heal button |
 | Pause | Esc / P | Start | pause button |
 | Graphics detail (sharp → pixel art → balanced) | V | | |
 
@@ -38,6 +39,18 @@ extra heart, Endurance, Might, Eternal Flame). Some corridors hide **moving
 walls** that rise to block the way for a few seconds; they never rise while
 something is standing on them. Enemies that lose sight of you for a few
 seconds give up and wander home.
+
+## Gold, the shop and repeat pyramids
+Treasure, kills, floor clears and the Pharaoh pay **gold**, which is saved in
+your browser and kept even when you die. On the title screen, **SHOP** sells
+weapons (permanent: Brass Knuckles 3,000, Twin Daggers 5,000, Hatchet 8,000;
+the Khopesh is free) and one-run items: Blessings (800 each, up to 3), a
+canopic jar, lamp oil, a map scroll and the Ankh of Rebirth.
+
+After beating the Pharaoh you can go **Back To Title Screen** to spend your
+gold, or **Continue To Another Pyramid**: you keep your blessings, health and
+weapon, and each pyramid's enemies have +35% health and +20% damage but pay
++50% gold. All of these numbers live in `src/game/tuning.js`.
 
 ## Project layout
 | Folder | What's in it |

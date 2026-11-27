@@ -23,7 +23,7 @@
 // and the model-wide hurt `tint` array by all draws of one draw() call:
 // replace d.tint / d.model with your own arrays rather than mutating them.
 
-import { buildPlayer } from './explorer.js';
+import { buildPlayer, buildHatchet } from './explorer.js';
 import { buildMummy, buildPharaoh, buildSarcophagusLid } from './undead.js';
 import { buildBat, buildScarab } from './critters.js';
 import { buildSpiritFire, buildSpiritWater, buildSpiritSand, buildSpiritStorm, buildOrb } from './spirits.js';
@@ -31,7 +31,11 @@ import { buildKey, buildDoor, buildArrow, buildJar, buildOil, buildTreasure, bui
 import { MAT } from './mats.js';
 
 const BUILDERS = {
-  player: buildPlayer,
+  player: () => buildPlayer('khopesh'),
+  player_knuckles: () => buildPlayer('knuckles'),
+  player_daggers: () => buildPlayer('daggers'),
+  player_hatchet: () => buildPlayer('hatchet'),
+  hatchet: buildHatchet,
   mummy: buildMummy,
   bat: buildBat,
   scarab: buildScarab,
