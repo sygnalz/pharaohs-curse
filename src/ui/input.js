@@ -13,9 +13,9 @@ const MOVE_KEYS = {
 };
 const ACTION_KEYS = {
   KeyJ: 'attack', Space: 'attack',
-  KeyK: 'dash', KeyL: 'dash',
+  KeyQ: 'dash',
   // Shift is held for sprint (see SPRINT_KEYS), not an edge action
-  KeyE: 'use', KeyQ: 'use',
+  KeyE: 'use',
   KeyR: 'throw',
   Escape: 'pause', KeyP: 'pause',
 };

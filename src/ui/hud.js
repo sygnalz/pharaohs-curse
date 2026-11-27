@@ -795,7 +795,7 @@ export function createHud(canvas) {
 
     const hint = touch
       ? 'Left thumb: move   ·   Right: attack, sprint, dash, heal'
-      : 'WASD move  ·  Shift sprint  ·  J / Space / Click attack  ·  K dash  ·  E heal  ·  Esc pause';
+      : 'WASD move  ·  Shift sprint  ·  J / Space / Click attack  ·  Q dash  ·  E heal  ·  Esc pause';
     const hintSize = Math.min(12, (W * 0.92) / Math.max(1, textWidth(hint, 12, SERIF) / 12));
     text(hint, W / 2, H - R(40 * u), { size: hintSize, align: 'center', color: 'rgba(243,230,196,0.7)' });
     if (state.seed !== undefined && state.seed !== null) {

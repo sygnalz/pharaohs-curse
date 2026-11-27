@@ -3,7 +3,7 @@
 // Each guardian has a stone variant ('dog_statue' / 'cat_statue') built from
 // the same shapes, so the swap at the end of the wake lines up exactly.
 
-import { ModelDef, beam, tube, ellipsoid, polytube, hash, gait, seg, easeInOut, easeOut, flare } from './rig.js';
+import { ModelDef, beam, tube, ellipsoid, polytube, xf, hash, gait, seg, easeInOut, easeOut, flare } from './rig.js';
 
 const W = [1, 1, 1];
 
@@ -272,77 +272,142 @@ export function buildGuardian(kind, stone = false) {
 }
 
 // ------------------------------------------------------------------ sphinx
-// The Great Sphinx of floor 4: a sandstone lion with a pharaoh's head. It
-// lies like the court statues ('dormant') until woken, then stalks, pounces,
-// rakes with a forepaw and breathes sand. Glowing cracks run through the
-// stone once it lives, brighter in its second phase. Facing +Z, ~2.6 tall.
+// The Great Sphinx of floor 4, carved after the one at Giza: a long recumbent
+// lion of layered limestone with a pharaoh's head in a striped nemes, the nose
+// broken away and only stubs left of the uraeus and beard. It lies like the
+// court statues ('dormant') until woken, then stalks, pounces, rakes with a
+// forepaw and breathes sand. Glowing cracks run through the stone once it
+// lives, brighter in its second phase. Facing +Z, ~2.6 tall.
 const SPX = [1.0, 0.84, 0.6], SPX_DARK = [0.8, 0.64, 0.44], SPX_FACE = [1.05, 0.9, 0.68];
+const SPX_BAND = [0.92, 0.76, 0.54], SPX_GROOVE = [0.62, 0.48, 0.32], SPX_PIT = [0.3, 0.23, 0.16];
+const NEMES_A = [1.06, 0.9, 0.66], NEMES_B = [0.74, 0.58, 0.4];
 const CRUMBLE = [0.85, 0.75, 0.6];
 
+/**
+ * Layered limestone: a mass built from stacked rounded courses that are
+ * alternately proud and eroded back, like the soft and hard bands of the
+ * real Sphinx's body. cy/hy = centre and half-height, rx/rz = mid radii.
+ */
+function strata(g, cx, cz, cy, hy, rx, rz, n) {
+  ellipsoid(g, [cx, cy, cz], [rx * 0.9, hy * 0.98, rz * 0.94], SPX_GROOVE, null, 6, 12); // eroded core
+  for (let k = 0; k < n; k++) {
+    const y = cy - hy + (k + 0.5) * (2 * hy / n), v = (y - cy) / hy;
+    const prof = Math.sqrt(Math.max(0.12, 1 - v * v));
+    const proud = k % 2 === 0 ? 1 : 0.95;
+    ellipsoid(g, [cx, y, cz], [rx * prof * proud, hy / n * 1.15, rz * (0.82 + 0.18 * prof) * proud], k % 2 ? SPX_BAND : SPX, null, 3, 14);
+  }
+}
+
 export function buildSphinx() {
-  const m = new ModelDef('sphinx', { radius: 1.05, height: 2.6 });
+  const m = new ModelDef('sphinx', { radius: 1.05, height: 2.7 });
   const ST = 'statueStone';
-  // body pivots at the hips
+  // body pivots at the hips: a long, flat-backed lion in weathered courses
   const body = m.part('body', [0, 1.0, -0.9]);
   const b = body.g(ST);
-  ellipsoid(b, [0, 1.12, -0.1], [0.52, 0.48, 1.1], SPX, null, 6, 10);
-  ellipsoid(b, [0, 1.3, 0.72], [0.6, 0.6, 0.5], SPX, null, 6, 10); // chest
-  for (const s of [1, -1]) ellipsoid(b, [0.36 * s, 1.0, -0.88], [0.3, 0.46, 0.46], SPX_DARK, null, 5, 8); // haunches
-  for (let k = 0; k < 5; k++) b.box(0, 1.58, -0.75 + k * 0.28, 0.12, 0.04, 0.12, SPX_DARK); // spine ridge
+  strata(b, 0, -0.2, 1.1, 0.42, 0.5, 1.22, 7); // barrel
+  strata(b, 0, 0.68, 1.2, 0.46, 0.55, 0.46, 7); // deep lion chest
+  ellipsoid(b, [0, 1.5, -0.25], [0.36, 0.06, 1.1], SPX, null, 3, 12); // flat back
+  ellipsoid(b, [0, 0.78, -0.1], [0.38, 0.1, 0.95], SPX_GROOVE, null, 3, 10); // belly
+  for (const s of [1, -1]) {
+    // haunches and shoulder blades, each in two weathered courses
+    ellipsoid(b, [0.34 * s, 1.05, -0.95], [0.26, 0.3, 0.5], SPX, null, 5, 10);
+    ellipsoid(b, [0.36 * s, 0.85, -0.95], [0.24, 0.16, 0.44], SPX_BAND, null, 4, 10);
+    ellipsoid(b, [0.4 * s, 1.32, 0.6], [0.2, 0.26, 0.34], SPX, null, 5, 9);
+    // erosion pits and fissures along the flanks
+    for (let k = 0; k < 4; k++) {
+      const z = -0.9 + k * 0.5 + (k % 2) * 0.12, y = 1.0 + ((k * 37) % 5) * 0.08;
+      ellipsoid(b, [0.47 * s, y, z], [0.03, 0.035 + (k % 2) * 0.02, 0.08], SPX_PIT, null, 3, 5);
+    }
+    beam(b, [0.5 * s, 1.18, -0.6], [0.49 * s, 1.0, -0.2], 0.012, 0.02, SPX_PIT, [s, 0, 0]);
+  }
   // glowing cracks through the stone (hidden while dormant)
   const cracks = m.part('cracks', [0, 1.0, -0.9], 'body');
   const cg = cracks.g('sphinxGlow');
-  const CR = [[0.5, 1.2, 0.1, 0.4, 0.9, -0.4], [-0.52, 1.1, 0.2, -0.45, 0.8, -0.3], [0.45, 1.4, 0.8, 0.3, 1.05, 1.05], [-0.4, 1.5, 0.75, -0.55, 1.1, 0.55], [0.2, 1.58, -0.6, 0.35, 1.4, -1.0], [-0.25, 1.57, -0.2, -0.4, 1.3, -0.65]];
+  const CR = [[0.5, 1.2, 0.1, 0.42, 0.9, -0.4], [-0.5, 1.1, 0.2, -0.45, 0.82, -0.3], [0.5, 1.4, 0.8, 0.36, 1.05, 1.05], [-0.48, 1.5, 0.75, -0.55, 1.1, 0.55], [0.2, 1.56, -0.6, 0.35, 1.4, -1.0], [-0.25, 1.56, -0.2, -0.4, 1.3, -0.65], [0.46, 1.25, -1.0, 0.5, 0.95, -1.25]];
   for (const [x0, y0, z0, x1, y1, z1] of CR) beam(cg, [x0, y0, z0], [x1, y1, z1], 0.035, 0.02, W, [x0 > 0 ? 1 : -1, 0, 0]);
 
-  // head: a pharaoh's face under a striped nemes
+  // head: a broad, flat-planed royal face under a striped nemes
   const head = m.part('head', [0, 1.75, 1.0], 'body');
   const hs = head.g(ST);
-  tube(hs, [0, 1.4, 0.85], [0, 1.95, 1.08], 0.34, 0.28, SPX, 8);
-  ellipsoid(hs, [0, 2.15, 1.2], [0.27, 0.32, 0.27], SPX_FACE, null, 5, 8);
-  hs.box(0, 2.12, 1.4, 0.36, 0.4, 0.12, SPX_FACE); // flat face
-  hs.box(0, 2.1, 1.47, 0.07, 0.13, 0.07, SPX_DARK); // nose
-  hs.box(0, 2.28, 1.45, 0.34, 0.05, 0.05, SPX_DARK); // brow
+  tube(hs, [0, 1.4, 0.85], [0, 1.98, 1.1], 0.34, 0.27, SPX, 10);
+  ellipsoid(hs, [0, 2.14, 1.18], [0.25, 0.3, 0.26], SPX_FACE, null, 6, 10);
+  ellipsoid(hs, [0, 2.12, 1.34], [0.215, 0.26, 0.1], SPX_FACE, null, 5, 10); // face plane
   for (const s of [1, -1]) {
-    hs.box(0.09 * s, 2.21, 1.45, 0.1, 0.06, 0.04, [0.3, 0.24, 0.18]); // sockets
-    head.g('sphinxEye').box(0.09 * s, 2.21, 1.47, 0.07, 0.035, 0.02, W);
+    ellipsoid(hs, [0.12 * s, 2.06, 1.38], [0.085, 0.09, 0.06], SPX_FACE, null, 4, 7); // cheeks
+    // almond eyes under heavy lids, glowing once it wakes
+    ellipsoid(hs, [0.09 * s, 2.2, 1.42], [0.06, 0.028, 0.025], SPX_PIT, null, 3, 7);
+    ellipsoid(head.g('sphinxEye'), [0.09 * s, 2.2, 1.438], [0.038, 0.014, 0.012], W, null, 3, 6);
+    beam(hs, [0.035 * s, 2.235, 1.44], [0.15 * s, 2.225, 1.42], 0.03, 0.022, SPX, [0, 0, 1]); // upper lids
+    beam(hs, [0.03 * s, 2.27, 1.44], [0.16 * s, 2.255, 1.41], 0.03, 0.03, SPX_FACE, [0, 0, 1]); // brows
+    // ears standing out in front of the nemes wings
+    ellipsoid(hs, [0.235 * s, 2.17, 1.3], [0.035, 0.085, 0.055], SPX_FACE, null, 4, 6);
+    ellipsoid(hs, [0.245 * s, 2.17, 1.315], [0.012, 0.055, 0.03], SPX_PIT, null, 3, 5);
   }
-  // nemes: striped dome and the long lappets falling either side of the face
-  for (let k = 0; k < 6; k++) {
-    const r0 = 0.42 - k * 0.035;
-    head.g(k % 2 ? 'lapis' : 'gold').cylinder(0, 2.06 + k * 0.08, 1.12, r0, r0 - 0.03, 0.08, W, null, 10, k === 5);
-  }
+  // the broken nose: the bridge stops in a rough scar above the lip
+  beam(hs, [0, 2.24, 1.445], [0, 2.15, 1.46], 0.05, 0.04, SPX_FACE, [0, 0, 1]);
+  ellipsoid(hs, [0, 2.12, 1.45], [0.05, 0.035, 0.022], SPX_PIT, null, 3, 6);
+  hs.box(0, 2.0, 1.37, 0.18, 0.06, 0.06, [0.2, 0.15, 0.1]); // mouth cavity (seen when the jaw drops)
+  // nemes: forehead band, striped crown, flaring wings and the hanging lappets
+  ellipsoid(hs, [0, 2.31, 1.2], [0.29, 0.045, 0.285], NEMES_A, null, 3, 14);
   for (let k = 0; k < 5; k++) {
-    for (const s of [1, -1]) head.g(k % 2 ? 'lapis' : 'gold').box(0.33 * s, 2.0 - k * 0.12, 1.28, 0.16, 0.12, 0.14, W);
-    head.g(k % 2 ? 'lapis' : 'gold').box(0, 2.0 - k * 0.1, 0.84, 0.5 - k * 0.04, 0.1, 0.12, W);
+    const r0 = 0.3 * Math.sqrt(1 - (k / 5.4) ** 2), r1 = 0.3 * Math.sqrt(1 - ((k + 1) / 5.4) ** 2);
+    hs.cylinder(0, 2.33 + k * 0.045, 1.16, r0, r1, 0.045, k % 2 ? NEMES_B : NEMES_A, null, 14, false);
   }
-  tube(head.g('gold'), [0, 2.5, 1.36], [0, 2.62, 1.44], 0.045, 0.035, W, 6); // uraeus
-  ellipsoid(head.g('lapis'), [0, 2.64, 1.45], [0.06, 0.07, 0.04], W, null, 3, 6);
-  // jaw with the false beard: drops open to roar and breathe sand
+  ellipsoid(hs, [0, 2.36, 1.16], [0.285, 0.21, 0.285], NEMES_A, null, 6, 14); // rounded crown under the stripes
+  for (const s of [1, -1]) {
+    // the wings: stepped stripes flaring out from the temples to the shoulders
+    for (let k = 0; k < 8; k++) {
+      const y = 2.3 - k * 0.075, x = 0.27 + k * 0.03;
+      hs.box(0, 0, 0, 0.14, 0.07, 0.26 - k * 0.006, k % 2 ? NEMES_B : NEMES_A, xf(x * s, y, 1.18, 0, 0, -0.3 * s));
+    }
+    // lappets falling forward onto the chest
+    for (let k = 0; k < 5; k++) hs.box(0.3 * s, 1.88 - k * 0.07, 1.27, 0.15 - k * 0.006, 0.062, 0.08, k % 2 ? NEMES_B : NEMES_A);
+  }
+  // back of the nemes, gathered into a queue down the neck
+  for (let k = 0; k < 6; k++) hs.box(0, 2.25 - k * 0.09, 0.96 - k * 0.025, 0.56 - k * 0.07, 0.085, 0.14, k % 2 ? NEMES_B : NEMES_A);
+  tube(hs, [0, 1.76, 0.82], [0, 1.45, 0.7], 0.08, 0.06, NEMES_B, 6);
+  // the uraeus has broken off its brow: only a stump remains
+  hs.box(0, 0, 0, 0.05, 0.08, 0.04, SPX_DARK, xf(0, 2.35, 1.46, 0.3, 0, 0));
+  // jaw with the chin and the stub of the false beard: drops open to roar and breathe sand
   const jaw = m.part('jaw', [0, 2.0, 1.32], 'head');
-  jaw.g(ST).box(0, 1.96, 1.4, 0.26, 0.08, 0.12, SPX_FACE);
-  jaw.g(ST).box(0, 1.99, 1.38, 0.2, 0.03, 0.1, [0.2, 0.15, 0.1]); // mouth
-  jaw.g('gold').box(0, 1.8, 1.42, 0.09, 0.3, 0.08, W); // beard
+  ellipsoid(jaw.g(ST), [0, 1.96, 1.37], [0.135, 0.065, 0.07], SPX_FACE, null, 4, 8);
+  jaw.g(ST).box(0, 2.01, 1.43, 0.11, 0.012, 0.02, SPX_PIT); // lips
+  jaw.g(ST).box(0, 1.87, 1.38, 0.08, 0.12, 0.07, SPX_DARK);
+  ellipsoid(jaw.g(ST), [0, 1.81, 1.38], [0.045, 0.03, 0.04], SPX_PIT, null, 3, 5); // broken end
 
-  // legs: front pair from the chest (children of the body), back pair from the root
+  // legs: front pair from the chest (children of the body), back pair from the root.
+  // The Sphinx's forepaws are long and stretched; each has four carved toes.
+  const toes = (g, x, y, z, w, len) => {
+    for (let c = 0; c < 4; c++) {
+      const tx = x + (c - 1.5) * w;
+      ellipsoid(g, [tx, y, z], [w * 0.55, 0.065, len], SPX, null, 3, 6);
+      ellipsoid(g, [tx + w * 0.5, y + 0.02, z - len * 0.4], [0.008, 0.05, len * 0.5], SPX_GROOVE, null, 2, 4); // grooves
+    }
+  };
   for (const s of [1, -1]) {
     const L = s > 0 ? 'L' : 'R', x = 0.34 * s;
     const fl = m.part('legF' + L, [x, 1.05, 0.78], 'body');
     const fg = fl.g(ST);
-    tube(fg, [x, 1.1, 0.78], [x, 0.5, 0.86], 0.22, 0.17, SPX, 7);
-    tube(fg, [x, 0.5, 0.86], [x, 0.14, 0.86], 0.17, 0.15, SPX, 7);
-    ellipsoid(fg, [x, 0.13, 1.02], [0.2, 0.13, 0.3], SPX_DARK, null, 4, 7);
-    for (let c = -1; c <= 1; c++) tube(fl.g('bone'), [x + c * 0.08, 0.12, 1.28], [x + c * 0.09, 0.03, 1.38], 0.025, 0.004, [0.9, 0.85, 0.7], 4);
+    ellipsoid(fg, [x, 0.9, 0.76], [0.21, 0.3, 0.24], SPX, null, 5, 8); // upper arm
+    tube(fg, [x, 0.8, 0.8], [x, 0.4, 0.86], 0.19, 0.15, SPX, 9);
+    tube(fg, [x, 0.42, 0.86], [x, 0.14, 0.88], 0.155, 0.15, SPX_BAND, 9);
+    ellipsoid(fg, [x, 0.65, 0.64], [0.12, 0.12, 0.08], SPX_DARK, null, 3, 6); // elbow
+    ellipsoid(fg, [x, 0.12, 1.06], [0.19, 0.12, 0.36], SPX_DARK, null, 4, 9); // long paw
+    toes(fg, x, 0.09, 1.36, 0.085, 0.11);
+    for (let c = 0; c < 4; c++) tube(fl.g('bone'), [x + (c - 1.5) * 0.085, 0.1, 1.45], [x + (c - 1.5) * 0.09, 0.03, 1.52], 0.022, 0.004, [0.9, 0.85, 0.7], 4);
+    ellipsoid(fg, [x - 0.15 * s, 0.2, 0.9], [0.04, 0.05, 0.06], SPX, null, 3, 5); // dewclaw
     const bl = m.part('legB' + L, [x * 1.1, 1.05, -0.9]);
-    const bg = bl.g(ST);
-    tube(bg, [x * 1.1, 0.9, -0.9], [x * 1.1, 0.5, -1.15], 0.2, 0.15, SPX, 7);
-    tube(bg, [x * 1.1, 0.5, -1.15], [x * 1.1, 0.14, -1.0], 0.15, 0.13, SPX, 7);
-    ellipsoid(bg, [x * 1.1, 0.12, -0.9], [0.18, 0.12, 0.26], SPX_DARK, null, 4, 7);
+    const bg = bl.g(ST), bx = x * 1.1;
+    ellipsoid(bg, [bx, 0.82, -0.98], [0.21, 0.34, 0.38], SPX, null, 5, 9); // thigh
+    tube(bg, [bx, 0.58, -1.12], [bx, 0.38, -1.2], 0.16, 0.12, SPX_BAND, 8); // hock
+    tube(bg, [bx, 0.4, -1.18], [bx, 0.14, -1.02], 0.12, 0.13, SPX, 8);
+    ellipsoid(bg, [bx, 0.11, -0.86], [0.17, 0.11, 0.28], SPX_DARK, null, 4, 8);
+    toes(bg, bx, 0.08, -0.64, 0.075, 0.09);
   }
-  // tail with a tuft
+  // tail curling forward along the right haunch, as carved at Giza
   const tail = m.part('tail', [0, 1.2, -1.15], 'body');
-  polytube(tail.g(ST), [[0, 1.2, -1.15], [0.1, 0.95, -1.5], [0.18, 0.55, -1.6], [0.3, 0.3, -1.45]], 0.07, SPX, 6);
-  ellipsoid(tail.g(ST), [0.32, 0.25, -1.4], [0.12, 0.14, 0.12], SPX_DARK, null, 4, 6);
+  polytube(tail.g(ST), [[0, 1.22, -1.2], [-0.14, 0.95, -1.5], [-0.34, 0.6, -1.52], [-0.52, 0.32, -1.3], [-0.6, 0.24, -0.95]], 0.07, SPX, 7);
+  ellipsoid(tail.g(ST), [-0.6, 0.24, -0.82], [0.1, 0.1, 0.16], SPX_DARK, null, 4, 6);
 
   m.pose((A, P) => {
     const t = A.t, s = A.state, a = A.attack, mv = A.move;

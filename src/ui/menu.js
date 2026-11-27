@@ -64,9 +64,9 @@ const CONTROLS = [
   ['Move', 'WASD / arrows', 'left stick', 'left thumb'],
   ['Attack (3-hit combo)', 'J / Space / left click', 'A / X', 'strike button'],
   ['Sprint (hold)', 'Shift', 'LT / RT', 'sprint button'],
-  ['Dash', 'K / L', 'B / RB', 'dash button'],
+  ['Dash', 'Q', 'B / RB', 'dash button'],
   ['Throw hatchet', 'R / right click', 'LB', 'throw button'],
-  ['Drink canopic jar', 'E / Q', 'Y', 'heal button'],
+  ['Drink canopic jar', 'E', 'Y', 'heal button'],
   ['Pause', 'Esc / P', 'Start', 'pause button'],
   ['Graphics detail', 'V', '', ''],
 ];

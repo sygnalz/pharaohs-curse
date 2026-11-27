@@ -22,9 +22,9 @@ Then open http://localhost:8000.
 | Move | WASD / arrows | left stick / d-pad | left-thumb joystick |
 | Attack (3-hit combo) | J / Space / left click | A / X | strike button |
 | Sprint (hold; uses stamina) | Shift | LT / RT / L3 | sprint button |
-| Dash (brief invulnerability) | K / L | B / RB | dash button |
+| Dash (brief invulnerability) | Q | B / RB | dash button |
 | Throw hatchet (Hatchet only) | R / right click | LB | throw button |
-| Drink canopic jar (heal) | E / Q | Y | heal button |
+| Drink canopic jar (heal) | E | Y | heal button |
 | Pause | Esc / P | Start | pause button |
 | Graphics detail (sharp → pixel art → balanced) | V | | |
 
