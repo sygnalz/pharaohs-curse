@@ -2,6 +2,9 @@
 //
 //   'stairs' - between floors: the explorer climbs a torch-lit stairwell
 //              toward the glow of the next floor (~3.4 s).
+//   'death'  - the explorer falls: played in place over the floor (~5.6 s).
+//   'triumph'- the Pharaoh is beaten: its spirit rises from the dust, the
+//              tomb fills with gold light and treasure (~6.4 s, in place).
 //   'nile'   - between pyramids: the explorer sails a gilded barque down the
 //              moonlit Nile past palms and reeds toward the next pyramid (~7 s).
 //
@@ -27,7 +30,11 @@ export const CUTSCENES = {
   stairs: { dur: 3.4 },
   nile: { dur: 7.2 },
   death: { dur: 5.6 },
+  triumph: { dur: 6.4 },
 };
+
+/** Cutscenes played over the current floor rather than on their own stage. */
+export const inPlace = (kind) => kind === 'death' || kind === 'triumph';
 
 // ---------------- lifecycle ----------------
 
@@ -56,6 +63,18 @@ export function startCutscene(g, kind, opts, done) {
     c.h0 = 0; // camera start, captured on the first frame
     c.cues = {};
     return;
+  } else if (kind === 'triumph') {
+    const b = g.boss, p = g.player, ruler = (b && b.ruler) || pharaohFor(c.pyramid);
+    c.title = 'THE CURSE IS BROKEN';
+    c.subtitle = `${ruler.name} rests at last`;
+    c.x = b ? b.x : p.x; c.z = b ? b.z : p.z;
+    c.px = p ? p.x : c.x; c.pz = p ? p.z : c.z;
+    c.col = ruler.particle || COLORS.curse;
+    c.fade0 = g.fx.fade;
+    c.h0 = 0;
+    c.cues = {};
+    c.coinT = 0;
+    return;
   } else {
     c.title = `PYRAMID ${ROMAN[c.pyramid - 1] || c.pyramid}`;
     c.subtitle = `Down the Nile to the tomb of ${pharaohFor(c.pyramid).name}`;
@@ -71,18 +90,22 @@ export function updateCutscene(g, dt, skip) {
   if (skip && c.t > SKIP_AFTER) c.t = c.dur;
   if (c.kind === 'stairs') stairsSfx(g, c, dt);
   else if (c.kind === 'death') deathFx(g, c, dt);
+  else if (c.kind === 'triumph') triumphFx(g, c, dt);
   else nileFx(g, c, dt);
   if (c.kind === 'death') {
     // no fade-in (we are already there); darkness closes in at the end
     g.fx.fade = c.fade0 * (1 - smoothstep(c.dur - 1.6, c.dur - 0.1, c.t));
     g.fx.desat = 0.85 - 0.3 * smoothstep(1.6, 2.6, c.t); // a little colour returns for the soul
+  } else if (c.kind === 'triumph') {
+    g.fx.fade = c.fade0; // stays bright: the victory card fades in over it
+    g.fx.desat = 0;
   } else {
     // fade in at the start, out at the end
     g.fx.fade = Math.min(smoothstep(0, 0.45, c.t), 1 - smoothstep(c.dur - 0.5, c.dur, c.t));
   }
   if (c.t >= c.dur) {
     c.finished = true;
-    if (c.kind !== 'death') g.particles.clear();
+    if (!inPlace(c.kind)) g.particles.clear();
     const done = c.done;
     g.cutscene = null;
     done && done();
@@ -491,6 +514,66 @@ function drawDeath(g, c, frame, h) {
   if (c.t > 2.0 && c.t < 5.0) h.pushLight(c.x, soulY(c), c.z, SOUL_LIGHT, 3 * Math.min(1, (c.t - 2) * 2) * (1 - smoothstep(4.4, 5, c.t)), 5);
 }
 
+// ================= TRIUMPH =================
+// The Pharaoh's spirit, freed, rises out of its dust in its own colour; gold
+// light floods the tomb and treasure spills from where it fell.
+const spiritY = (c) => 0.4 + 3.2 * smoothstep(0.4, 4.2, c.t);
+
+function triumphFx(g, c, dt) {
+  const cue = c.cues, p = g.player;
+  if (p) { p.animT += dt; p.moveAmt = Math.max(0, (p.moveAmt || 0) - dt * 4); p.vx = 0; p.vz = 0; }
+  if (!cue.sigh && c.t > 0.3) { cue.sigh = true; sfx(g, 'bossRoar', c.x, c.z, 0.45, 0.45); }
+  if (!cue.free && c.t > 0.9) { cue.free = true; sfx(g, 'blessing', undefined, undefined, 0.9, 0.8); }
+  // the spirit: a slow spiral of wisps around a bright core, fading as it goes
+  if (c.t > 0.4 && c.t < 4.6) {
+    const y = spiritY(c), fade = 1 - smoothstep(3.6, 4.6, c.t), col = c.col;
+    for (let i = 0; i < 3; i++) {
+      const a = g.worldTime * 3 + i * 2.1 + Math.random() * 0.4, r = 0.35 + Math.random() * 0.3;
+      g.particles.spawn(c.x + Math.cos(a) * r, y - 0.4 + Math.random() * 0.8, c.z + Math.sin(a) * r,
+        0, 0.5, 0, 1.2, 0.16, 0.02, col[0], col[1], col[2], 0.8 * fade, -0.2, 0.5);
+    }
+    g.particles.instant(c.x, y, c.z, 0.7, col[0] * 1.2 * fade, col[1] * 1.2 * fade, col[2] * 1.2 * fade, fade);
+    g.particles.instant(c.x, y, c.z, 1.4, col[0] * 0.4 * fade, col[1] * 0.4 * fade, col[2] * 0.4 * fade, 0.5 * fade);
+  }
+  // treasure: a burst of gold, then coins keep spilling from the dust pile
+  if (!cue.gold && c.t > 1.6) {
+    cue.gold = true;
+    sfx(g, 'key', c.x, c.z, 1, 1);
+    g.particles.burst(c.x, 0.5, c.z, 50, 5, 1.4, 0.09, COLORS.gold, { up: 2.4, gravity: 7 });
+  }
+  if (c.t > 1.6 && c.t < 5.2) {
+    if (Math.random() < dt * 30) {
+      const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 2;
+      g.particles.spawn(c.x, 0.3, c.z, Math.cos(a) * v, 3 + Math.random() * 2, Math.sin(a) * v, 1.2, 0.07, 0.05, ...COLORS.gold, 1, 8, 0.2);
+    }
+    c.coinT -= dt;
+    if (c.coinT <= 0) { c.coinT = 0.28 + Math.random() * 0.2; sfx(g, 'pickup', c.x, c.z, 0.5, 0.9 + Math.random() * 0.4); }
+  }
+  // dust motes drifting in the golden light
+  if (c.t > 1.2 && Math.random() < dt * 25) {
+    g.particles.spawn(c.x + (Math.random() - 0.5) * 8, 0.3 + Math.random() * 3, c.z + (Math.random() - 0.5) * 8,
+      0, 0.15, 0, 3, 0.04, 0.03, COLORS.gold[0] * 0.6, COLORS.gold[1] * 0.6, COLORS.gold[2] * 0.6, 0.6, -0.02, 0.3);
+  }
+}
+
+function drawTriumph(g, c, frame, h) {
+  const cam = frame.camera;
+  if (!c.h0) { c.h0 = cam.height; c.cx0 = cam.target[0]; c.cy0 = cam.target[1]; c.cz0 = cam.target[2]; }
+  const k = smoothstep(0, 2.2, c.t), orbit = smoothstep(0, c.dur, c.t);
+  // frame the explorer and the place the Pharaoh fell, then follow the spirit up
+  const mx = (c.x + c.px) * 0.5, mz = (c.z + c.pz) * 0.5;
+  cam.target[0] = c.cx0 + (mx - c.cx0) * k;
+  cam.target[1] = c.cy0 + (1.0 - c.cy0) * k + 0.8 * smoothstep(1.5, 4.5, c.t);
+  cam.target[2] = c.cz0 + (mz - c.cz0) * k;
+  cam.height = c.h0 + (4.6 - c.h0) * k;
+  cam.yaw = CAMERA.yaw - 0.8 * orbit * orbit * (3 - 2 * orbit);
+  cam.pitch = CAMERA.pitch - 0.06 * k;
+  // gold light floods the chamber; the spirit carries its own colour
+  const gl = smoothstep(1.2, 3.2, c.t);
+  h.pushLight(c.x, 2.6, c.z, COLORS.gold, 1.5 + 5 * gl, 8 + 14 * gl);
+  if (c.t > 0.4 && c.t < 4.6) h.pushLight(c.x, spiritY(c), c.z, c.col, 2.5 * (1 - smoothstep(3.6, 4.6, c.t)), 6);
+}
+
 // ---------------- frame ----------------
 function setCamera(frame, x, y, z, height) {
   const cam = frame.camera;
@@ -506,6 +589,7 @@ export function drawCutscene(g, frame, helpers) {
   if (!c) return;
   if (c.kind === 'stairs') drawStairs(g, c, frame, helpers);
   else if (c.kind === 'death') drawDeath(g, c, frame, helpers);
+  else if (c.kind === 'triumph') drawTriumph(g, c, frame, helpers);
   else drawNile(g, c, frame, helpers);
 }
 

@@ -362,6 +362,8 @@ console.log(`reached floor ${g.floorIndex + 1}, live meshes ${liveMeshes}`);
   }
   assert(b.phase === 3 || b.state === 'gone', 'boss reached phase 3');
   step(200);
+  assert(g.screen === 'cutscene' && g.cutscene.kind === 'triumph', 'triumph cutscene after the Pharaoh falls');
+  step(60 * 7);
   assert(g.screen === 'victory', `victory screen (boss state ${b.state}, hp ${b.hp})`);
   console.log(`boss defeated after ${i} frames; summons ${sounds.get('bossSummon') || 0}; score ${g.score}`);
 }

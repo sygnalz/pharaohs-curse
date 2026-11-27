@@ -139,6 +139,8 @@ export const COLORS = {
   sandSpirit: [2.2, 1.6, 0.7],
   storm: [1.8, 2.0, 3.8],
   warn: [3.0, 0.6, 0.2],
+  venom: [0.7, 2.6, 0.3],
+  stone: [0.85, 0.78, 0.64],
 };
 
 export const ELEMENT_COLOR = { fire: COLORS.fire, water: COLORS.water, sand: COLORS.sandSpirit, storm: COLORS.storm };

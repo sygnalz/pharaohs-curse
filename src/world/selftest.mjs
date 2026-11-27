@@ -44,7 +44,7 @@ function ascii(f) {
     for (let x = 0; x < f.w; x++) row.push(ch[f.grid[z * f.w + x]]);
     rows.push(row);
   }
-  for (const s of f.spawns) rows[s.gz][s.gx] = { mummy: s.sleeping ? 'm' : 'M', bat: 'b', scarab: 's', spirit: 'E' }[s.type];
+  for (const s of f.spawns) rows[s.gz][s.gx] = { mummy: s.sleeping ? 'm' : 'M', bat: 'b', scarab: 's', spirit: 'E', cobra: 'c', dog: 'd', cat: 'k' }[s.type];
   for (const p of f.pickups) rows[p.gz][p.gx] = { jar: 'j', oil: 'o', treasure: '$' }[p.type];
   for (const t of f.traps) if (t.type === 'plate') { rows[t.gz][t.gx] = 'P'; for (const s of t.shooters) rows[s.gz][s.gx] = '='; }
   const glyph = { pillar: 'O', anubis: 'A', sphinx: 'X', seatedKing: 'Q', altar: 'T', canopicSet: 'c', goldPile: 'g', scrollTable: 't', ankhPedestal: '+', boat: 'V', obelisk: 'I' };

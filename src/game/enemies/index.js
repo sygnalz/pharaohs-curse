@@ -9,8 +9,10 @@ import { createMummy, updateMummy, updateLids, mummyLights } from './mummy.js';
 import { createBat, updateBat } from './bat.js';
 import { createScarab, updateScarab } from './scarab.js';
 import { createSpirit, updateSpirit } from './spirit.js';
+import { createCobra, updateCobra } from './cobra.js';
+import { createGuardian, updateGuardian } from './guardian.js';
 
-const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit };
+const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit, cobra: updateCobra, dog: updateGuardian, cat: updateGuardian };
 
 /** Create one enemy at world (x,z). opts: { sleeping, element, awake, summoned } */
 export function spawnEnemy(g, type, x, z, opts = {}) {
@@ -19,6 +21,8 @@ export function spawnEnemy(g, type, x, z, opts = {}) {
   else if (type === 'bat') e = createBat(g, x, z);
   else if (type === 'scarab') e = createScarab(g, x, z);
   else if (type === 'spirit') e = createSpirit(g, x, z, opts.element);
+  else if (type === 'cobra') e = createCobra(g, x, z);
+  else if (type === 'dog' || type === 'cat') e = createGuardian(g, type, x, z);
   else return null;
   e.summoned = !!opts.summoned;
   if (opts.awake) e.wake ? e.wake(g, e) : (e.awake = true);

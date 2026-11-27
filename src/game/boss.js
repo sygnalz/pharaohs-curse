@@ -6,11 +6,11 @@
 // Every attack is telegraphed on the ground before it lands.
 
 import { mat4FromTRS } from '../core/math.js';
-import { BOSS, PLAYER, GOLD } from './tuning.js';
+import { BOSS, GOLD } from './tuning.js';
 import { makeEnemy, sense, steerTo, slowDown, moveEnemy, facePlayer, faceVelocity, setState, tickTimers } from './enemies/common.js';
 import { spawnEnemy } from './enemies/index.js';
 import { spawnShot, spawnRing, spawnStrike, clearProjectiles } from './projectiles.js';
-import { killEnemy, hurtPlayer } from './combat.js';
+import { killEnemy } from './combat.js';
 import { message, sfx, shake, flash, addScore, addGold, persist, lightFlash } from './state.js';
 import { COLORS } from './particles.js';
 import { highlightDraws } from './player.js';
@@ -182,8 +182,8 @@ export function updateBoss(g, dt) {
     }
   }
 
-  // touching the Pharaoh hurts
-  if (e.dist < e.radius + PLAYER.radius + 0.1) hurtPlayer(g, 1, { x: e.x, z: e.z });
+  // No contact damage: standing next to the Pharaoh is safe; only its
+  // telegraphed attacks (slam, shockwave, orbs, curse rain) can hurt.
   moveEnemy(g, e, dt);
 }
 

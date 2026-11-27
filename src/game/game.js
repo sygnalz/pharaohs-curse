@@ -231,13 +231,14 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     if (bossDefeated(g)) {
       g.victoryT += dt;
       if (g.victoryT > 0.6) {
-        setScreen('victory');
         setMusic('victory');
         if (g.save) g.save.best.wins++;
         recordBest();
         persist(g);
         const bonus = Math.max(0, 1800 - g.time) * 2;
         g.score += Math.round(bonus);
+        // the Pharaoh's spirit is freed, then the victory card
+        playCutscene('triumph', { floor: g.floorIndex }, () => setScreen('victory'));
       }
     }
   }

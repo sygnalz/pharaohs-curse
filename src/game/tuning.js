@@ -80,6 +80,11 @@ export const ENEMY = {
   mummy: { hp: 160, speed: 1.8, radius: 0.45, damage: 1, wakeRange: 3.2, attackRange: 1.45, windup: 0.45, lungeSpeed: 6, lungeTime: 0.22, cooldown: 1.4, score: 100 },
   bat: { hp: 40, speed: 7, radius: 0.3, damage: 0.5, orbit: 3.4, swoopEvery: [1.2, 2.4], retreat: 0.8, score: 50 },
   scarab: { hp: 40, speed: 4.6, radius: 0.2, damage: 0.5, nibbleCooldown: 1.3, perSpawn: 1, score: 20 },
+  cobra: { hp: 70, speed: 2.6, radius: 0.32, damage: 0.5, strikeRange: 1.7, reach: 0.7, windup: 0.5, lungeSpeed: 7, lungeTime: 0.18, cooldown: 1.3,
+    spitRange: 6, spitWindup: 0.55, spitCooldown: 3.2, spitSpeed: 7, spitSlow: 1.5, score: 70 },
+  // guardian statues: wake when you come within wakeRange, take wakeTime to crack free
+  dog: { hp: 110, speed: 4.4, radius: 0.4, damage: 1, wakeRange: 2.8, wakeTime: 1.4, pounceRange: 2.6, windup: 0.42, lungeSpeed: 9, lungeTime: 0.28, reach: 0.6, cooldown: 1.5, recover: 0.45, score: 120 },
+  cat: { hp: 55, speed: 5.2, radius: 0.28, damage: 0.5, wakeRange: 2.6, wakeTime: 1.1, pounceRange: 2.0, windup: 0.22, lungeSpeed: 8, lungeTime: 0.2, reach: 0.45, cooldown: 1.0, recover: 0.3, score: 90 },
   spirit: { hp: 140, speed: 3.2, radius: 0.4, near: 4, far: 7, cooldown: [2.2, 3.4], score: 150 },
 };
 
@@ -91,7 +96,7 @@ export const SPIRIT_ATTACK = {
 };
 
 export const BOSS = {
-  hp: 2800,
+  hp: 2240,               // 20% below the old 2800
   radius: 0.95,
   speed: [1.7, 2.1, 2.7],
   summonEvery: 10,
@@ -247,7 +252,7 @@ export const GOLD = {
   // (a run holds ~100 treasure piles and ~4,000 gold if you take everything;
   //  a typical winning run collects about 2,500)
   treasure: [15, 30],                // per treasure pile
-  kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12 },
+  kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12, cobra: 5, dog: 9, cat: 7 },
   floorClear: 30,                    // × the floor number
   boss: 400,
 };

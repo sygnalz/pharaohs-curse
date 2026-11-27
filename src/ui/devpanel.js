@@ -229,7 +229,7 @@ export function createDevPanel(game, root = document.body) {
     const en = section(body, 'Spawn enemies (next to you)');
     const er = row(en);
     const spawnBtn = (label, type, element) => btn(label, () => { dev.spawn(type, element); say(`${label} spawned.`); });
-    er.append(spawnBtn('Mummy', 'mummy'), spawnBtn('Bat', 'bat'), spawnBtn('Scarab', 'scarab'));
+    er.append(spawnBtn('Mummy', 'mummy'), spawnBtn('Bat', 'bat'), spawnBtn('Scarab', 'scarab'), spawnBtn('Cobra', 'cobra'), spawnBtn('Dog statue', 'dog'), spawnBtn('Cat statue', 'cat'));
     const er2 = row(en);
     for (const el of ['fire', 'water', 'sand', 'storm']) er2.append(spawnBtn(`${el[0].toUpperCase()}${el.slice(1)} spirit`, 'spirit', el));
 

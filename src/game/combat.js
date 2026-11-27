@@ -64,6 +64,7 @@ function killPlayer(g) {
 /** Damage an enemy (or the Pharaoh). kx,kz is the knockback direction. */
 export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   if (e.dead || e.invuln > 0) return false;
+  if (e.state === 'statue' || (e.hittable === false && e.state === 'wake' && e.model !== e.type)) { wakeEnemy(g, e); return false; } // stone: a hit only wakes it
   if (e.sleeping) wakeEnemy(g, e);
   e.hp -= amount;
   e.flash = 1;
@@ -87,6 +88,8 @@ export function killEnemy(g, e) {
   const puff = e.type === 'mummy' ? [COLORS.sand, COLORS.bandage]
     : e.type === 'bat' ? [COLORS.bat, COLORS.dust]
       : e.type === 'scarab' ? [COLORS.scarab, COLORS.sand]
+        : e.type === 'cobra' ? [COLORS.venom, COLORS.sand]
+          : e.type === 'dog' || e.type === 'cat' ? [COLORS.dust, COLORS.stone]
         : [ELEMENT_COLOR[e.element] || COLORS.spark, COLORS.dust];
   const y = e.y + e.height * 0.5;
   g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });

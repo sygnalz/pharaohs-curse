@@ -40,6 +40,13 @@ export const MAT = {
   hedjet: make({ color: [0.9, 0.88, 0.82], roughness: 0.55 }),
   deshret: make({ color: [0.62, 0.1, 0.08], roughness: 0.55 }),
   khepresh: make({ color: [0.07, 0.16, 0.6], roughness: 0.35 }),
+  // Tomb beasts: cobra scales, living fur, the limestone of guardian statues,
+  // the cat's green eyes and the cobra's venom spit.
+  snake: make({ color: [1, 1, 1], roughness: 0.4 }),
+  fur: make({ color: [1, 1, 1], roughness: 0.95 }),
+  statueStone: make({ color: [0.82, 0.76, 0.64], roughness: 0.75 }),
+  catEye: make({ roughness: 1, emissive: [1.2, 4.2, 0.8] }),
+  venomAdd: make({ roughness: 1, emissive: [0.9, 3.2, 0.3], blend: 'add', pulse: 0.5 }),
   heartHalo: make({ roughness: 1, emissive: [2.8, 0.7, 0.35], blend: 'add', pulse: 0.5 }),
 };
 
@@ -50,6 +57,7 @@ export const ORB_MATS = {
   sand: MAT.spiritSand,
   storm: MAT.spiritStorm,
   curse: MAT.curseAdd,
+  venom: MAT.venomAdd,
 };
 
 /**

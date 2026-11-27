@@ -318,7 +318,8 @@ export function buildMummy() {
 
 // ---------------------------------------------------------------- pharaoh
 const ROBE = [0.16, 0.12, 0.2];
-const SKIN_DARK = [0.5, 0.38, 0.32];
+const LEATHER = [0.34, 0.26, 0.19]; // dried skin over the skull
+const dim = (c, k) => c.map((v) => v * k + 0.03); // faded, rotted cloth
 
 export function buildPharaoh(key = 'tutankhamun', look = {}) {
   const m = new ModelDef('pharaoh', { radius: 0.9, height: 3.45 });
@@ -326,39 +327,108 @@ export function buildPharaoh(key = 'tutankhamun', look = {}) {
   const STR = MAT[look.stripe] || MAT.lapis;
   const robeCol = look.robe || ROBE;
 
-  // Robe (pivots at the waist so the hem can sway).
+  // Rotted burial kilt (pivots at the waist so the hem can sway), narrow and
+  // torn into hanging tatters; bandaged legs show between them.
+  const R1 = dim(robeCol, 0.78), R2 = dim(robeCol, 0.55), R3 = dim(robeCol, 0.38);
   const robe = m.part('robe', [0, 1.9, 0]);
-  robe.g('cloth').cylinder(0, 0, 0, 0.64, 0.46, 1.9, robeCol, null, 10);
-  robe.g('gold').cylinder(0, 0, 0, 0.665, 0.645, 0.12, W, null, 10, false);
-  robe.g('gold').cylinder(0, 1.76, 0, 0.49, 0.47, 0.15, W, null, 10);
-  for (let k = 0; k < 6; k++) {
-    const y = 1.66 - k * 0.15, r = 0.64 - 0.18 * (y / 1.9);
-    robe.g(k % 2 ? STR : 'gold').box(0, 0, 0, 0.26 + k * 0.03, 0.14, 0.05, W, xf(0, y, r + 0.005, -0.094));
+  const rc = robe.g('cloth');
+  rc.cylinder(0, 0.95, 0, 0.44, 0.34, 0.95, R1, null, 9);
+  for (let k = 0; k < 16; k++) {
+    const a = (k / 16) * Math.PI * 2 + hash(k * 3.3) * 0.25;
+    const r = 0.44 + hash(k * 1.9) * 0.03, len = 0.3 + hash(k * 5.1) * 0.45;
+    const dir = [Math.sin(a), 0, Math.cos(a)];
+    beam(rc, [dir[0] * (r - 0.03), 1.02, dir[2] * (r - 0.03)], [dir[0] * (r + 0.07), 1.02 - len, dir[2] * (r + 0.07)],
+      0.13 + hash(k * 7.7) * 0.1, 0.025, k % 3 ? R2 : R3, dir);
   }
-  for (const s of [1, -1]) robe.g('gold').box(0.2 * s, 0.04, 0.56, 0.17, 0.08, 0.24, W);
-
-  // Torso, broad collar (concentric gold / lapis rings read well from above).
-  const torso = m.part('torso', [0, 1.9, 0]);
-  torso.g('skin').cylinder(0, 1.84, 0, 0.42, 0.52, 0.72, SKIN_DARK, null, 10);
-  torso.g('gold').cylinder(0, 2.42, 0, 0.66, 0.5, 0.1, W, null, 12);
-  torso.g(STR).cylinder(0, 2.5, 0, 0.6, 0.44, 0.07, W, null, 12);
-  torso.g('gold').cylinder(0, 2.56, 0, 0.52, 0.36, 0.06, W, null, 12);
-  torso.g(STR).cylinder(0, 2.61, 0, 0.42, 0.26, 0.04, W, null, 12);
-  for (const s of [1, -1]) ellipsoid(torso.g('skin'), [0.5 * s, 2.44, 0], [0.16, 0.15, 0.16], SKIN_DARK, null, 4, 6);
-
-  // Head: face (gold mask or painted skin), crown or headdress, false beard, uraeus.
-  const head = m.part('head', [0, 2.62, 0], 'torso');
-  head.g('skin').cylinder(0, 2.58, 0, 0.13, 0.12, 0.22, SKIN_DARK, null, 6);
-  const goldFace = look.face === 'gold';
-  const face = goldFace ? 'gold' : 'skin', fc = goldFace ? W : SKIN_DARK;
-  ellipsoid(head.g(face), [0, 2.93, 0.06], [0.2, 0.25, 0.19], fc, null, 5, 8);
-  head.g(face).box(0, 2.92, 0.2, 0.28, 0.32, 0.08, fc);
+  for (let k = 0; k < 4; k++) {
+    const a = hash(k * 9.1) * Math.PI * 2, y = 1.15 + hash(k * 4.4) * 0.6, r = 0.44 - 0.1 * ((y - 0.95) / 0.95) + 0.005;
+    rc.box(0, 0, 0, 0.08 + hash(k) * 0.06, 0.07 + hash(k * 2) * 0.08, 0.02, R3, xf(Math.sin(a) * r, y, Math.cos(a) * r, 0, a, 0));
+  }
+  // gaunt bandaged legs, bony knees and clawed feet
+  const lb = robe.g('bandage');
   for (const s of [1, -1]) {
-    head.g(goldFace ? STR : 'basalt').box(0.075 * s, 2.97, 0.243, 0.1, 0.05, 0.02, W); // kohl
-    head.g(G.eye).box(0.075 * s, 2.97, 0.255, 0.06, 0.03, 0.02, W);
+    wrapStack(lb, 0.16 * s, 0.1, 1.0, 0.02, 0.17, 0.19, 6, 200 + s * 7, 0.2, 0.4);
+    ellipsoid(lb, [0.16 * s, 0.55, 0.11], [0.07, 0.07, 0.05], BONE, null, 3, 5);
+    lb.box(0.17 * s, 0.05, 0.12, 0.15, 0.09, 0.3, WRAP_DARK);
+    for (let f = -1; f <= 1; f++) lb.box(0.17 * s + f * 0.04, 0.035, 0.29, 0.032, 0.06, 0.08, CLAW);
   }
-  head.g(face).box(0, 2.89, 0.255, 0.04, 0.08, 0.04, fc);
-  for (let k = 0; k < 3; k++) head.g(k % 2 ? 'gold' : STR).box(0, 2.73 - k * 0.06, 0.21 + k * 0.01, 0.07, 0.065, 0.07, W);
+  strip(lb, [0.1, 0.9, 0.2], 0.45, 0.06, STAIN, true);
+  strip(lb, [-0.2, 0.75, -0.12], 0.4, 0.06, WRAP_MID, true);
+  robe.g('gold').cylinder(0, 1.78, 0, 0.37, 0.35, 0.1, W, null, 9); // girdle
+  // a gilded apron, plates broken off
+  for (let k = 0; k < 5; k++) {
+    if (k === 3) continue;
+    const y = 1.68 - k * 0.14, r = 0.44 - 0.1 * ((y - 0.95) / 0.95);
+    robe.g(k % 2 ? STR : 'gold').box(0, 0, 0, 0.2 + k * 0.025, 0.12, 0.04, W, xf(0.01 * (k - 2), y, r + 0.005, -0.1, 0, (hash(k * 2.7) - 0.5) * 0.3));
+  }
+
+  // Torso: a shrunken, bandaged husk; torn chest shows ribs, the back its spine.
+  const torso = m.part('torso', [0, 1.9, 0]);
+  const tb = torso.g('bandage');
+  wrapStack(tb, 0, 1.84, 2.12, 0, 0.42, 0.32, 3, 300, 0.16, 0.6); // wasted waist
+  wrapStack(tb, 0, 2.1, 2.46, -0.02, 0.64, 0.44, 5, 310, 0.16, 0.55); // chest
+  tb.box(0.1, 2.24, 0.205, 0.24, 0.24, 0.03, FLESH);
+  for (let k = 0; k < 4; k++) beam(tb, [-0.04, 2.14 + k * 0.065, 0.232], [0.22, 2.13 + k * 0.065, 0.22], 0.032, 0.026, BONE);
+  tb.box(0, 2.2, -0.24, 0.1, 0.4, 0.02, FLESH);
+  for (let k = 0; k < 6; k++) tb.box(0, 1.98 + k * 0.08, -0.255, 0.065, 0.045, 0.04, BONE);
+  for (const s of [1, -1]) {
+    ellipsoid(tb, [0.36 * s, 2.42, 0], [0.12, 0.11, 0.13], WRAP_DARK, null, 4, 6); // bony shoulders
+    tb.box(0.39 * s, 2.5, 0.02, 0.07, 0.05, 0.1, BONE);
+  }
+  // a ragged burial shroud hanging from the shoulders down the back
+  const cl = torso.g('cloth');
+  for (let k = 0; k < 9; k++) {
+    const x = -0.36 + k * 0.09, len = 1.0 + hash(k * 3.9) * 0.7;
+    const top = [x, 2.46, -0.2 - Math.abs(x) * 0.1], bot = [x * 1.25, 2.46 - len, -0.36 - hash(k * 2.3) * 0.12];
+    beam(cl, top, bot, 0.11 + hash(k * 6.1) * 0.05, 0.025, k % 2 ? R2 : R3, [0, 0, 1]);
+  }
+  // a beaded collar draped on the chest (not a solid disc), and a scarab pectoral
+  tube(torso.g('gold'), [-0.15, 2.5, 0.12], [0.15, 2.5, 0.12], 0.025, 0.025, W, 5);
+  for (let row = 0; row < 2; row++) {
+    const n = 9 - row * 2;
+    for (let k = 0; k < n; k++) {
+      const u = (k / (n - 1)) * 2 - 1, a = u * 1.25;
+      const r = 0.24 + row * 0.06;
+      ellipsoid(torso.g((k + row) % 2 ? STR : 'gold'), [Math.sin(a) * r, 2.44 - row * 0.08 - Math.cos(a) * 0.02, 0.05 + Math.cos(a) * r * 0.75], [0.035, 0.035, 0.025], W, null, 3, 5);
+    }
+  }
+  ellipsoid(torso.g(STR), [0, 2.3, 0.245], [0.06, 0.05, 0.025], W, null, 3, 6);
+  strip(torso.g('bandage'), [0.16, 2.0, 0.17], 0.36, 0.07, STAIN, true);
+
+  // Head: a dried skull (or a cracked gold death mask), deep sockets with
+  // burning eyes, bared teeth and a jaw that hangs open.
+  const head = m.part('head', [0, 2.62, 0], 'torso');
+  const hb = head.g('bandage');
+  tube(hb, [0, 2.52, 0], [0, 2.78, 0.03], 0.085, 0.075, WRAP_DARK, 6); // withered neck
+  const goldFace = look.face === 'gold';
+  if (goldFace) {
+    ellipsoid(head.g('gold'), [0, 2.95, 0.06], [0.2, 0.25, 0.19], W, null, 5, 8);
+    head.g('gold').box(0, 2.95, 0.2, 0.28, 0.24, 0.08, W);
+    // one cheek of the mask has broken away to the skull beneath
+    hb.box(-0.09, 2.88, 0.235, 0.11, 0.12, 0.03, LEATHER);
+    hb.box(-0.11, 2.89, 0.25, 0.05, 0.05, 0.015, BONE);
+    hb.box(0.05, 3.0, 0.243, 0.012, 0.1, 0.01, VOID); // crack
+  } else {
+    ellipsoid(hb, [0, 2.95, 0.04], [0.19, 0.24, 0.2], LEATHER, null, 5, 8);
+    hb.box(0, 2.94, 0.19, 0.26, 0.24, 0.08, LEATHER);
+    for (const s of [1, -1]) {
+      hb.box(0.115 * s, 2.88, 0.205, 0.06, 0.05, 0.06, BONE); // cheekbones
+      hb.box(0.1 * s, 2.79, 0.175, 0.06, 0.1, 0.06, VOID); // sunken cheeks
+    }
+    hb.box(0, 2.885, 0.232, 0.05, 0.06, 0.02, VOID); // nose hole
+    hb.box(0, 3.045, 0.215, 0.3, 0.045, 0.06, BONE); // heavy brow ridge
+  }
+  for (const s of [1, -1]) {
+    hb.box(0.075 * s, 2.965, 0.24, 0.1, 0.08, 0.04, VOID); // deep sockets
+    head.g(G.eye).box(0.075 * s, 2.965, 0.258, 0.05, 0.035, 0.015, W); // burning eyes
+    ellipsoid(head.g(G.add), [0.075 * s, 2.965, 0.272], [0.075, 0.055, 0.03], [0.35, 0.35, 0.35], null, 3, 5);
+  }
+  hb.box(0, 2.8, 0.212, 0.16, 0.08, 0.05, VOID); // mouth
+  for (let k = -3; k <= 3; k++) hb.box(k * 0.024, 2.825, 0.236, 0.016, 0.04, 0.016, BONE); // upper teeth
+  const jaw = m.part('jaw', [0, 2.82, 0.08], 'head');
+  jaw.g(goldFace ? 'gold' : 'bandage').box(0, 2.745, 0.16, 0.2, 0.06, 0.15, goldFace ? W : LEATHER);
+  for (let k = -3; k <= 3; k++) jaw.g('bandage').box(k * 0.024, 2.785, 0.226, 0.015, 0.035, 0.015, BONE); // lower teeth
+  for (let k = 0; k < 3; k++) jaw.g(k % 2 ? 'gold' : STR).box(0, 2.67 - k * 0.06, 0.2 + k * 0.01, 0.07, 0.065, 0.07, W); // false beard
   const crown = look.crown || 'nemes';
   if (crown === 'nemes' || crown === 'aten') {
     // striped nemes headdress and its lappets
@@ -408,17 +478,29 @@ export function buildPharaoh(key = 'tutankhamun', look = {}) {
   tube(head.g('gold'), [0, uy, 0.25], [0, uy + 0.12, 0.3], 0.03, 0.025, W, 5);
   ellipsoid(head.g(STR), [0, uy + 0.14, 0.3], [0.05, 0.06, 0.03], W, null, 4, 6);
 
-  // Arms: bare, gold arm bands and bracers. Right hand holds the crook-staff.
+  // Arms: gaunt and bandaged, bone showing through a torn upper arm, gold
+  // bands, and long clawed fingers. The right hand holds the crook-staff.
   for (const s of [1, -1]) {
-    const x = 0.54 * s;
+    const x = 0.42 * s;
     const arm = m.part(s > 0 ? 'armL' : 'armR', [x, 2.44, 0], 'torso');
-    tube(arm.g('skin'), [x, 2.44, 0], [x + 0.04 * s, 2.0, 0], 0.1, 0.085, SKIN_DARK, 6);
-    tube(arm.g('gold'), [x + 0.015 * s, 2.17, 0], [x + 0.02 * s, 2.25, 0], 0.1, 0.1, W, 8);
-    tube(arm.g('skin'), [x + 0.04 * s, 2.0, 0], [x + 0.06 * s, 1.72, 0.02], 0.085, 0.075, SKIN_DARK, 6);
-    tube(arm.g('gold'), [x + 0.05 * s, 1.8, 0.01], [x + 0.055 * s, 1.92, 0.01], 0.095, 0.095, W, 8);
-    ellipsoid(arm.g('skin'), [x + 0.06 * s, 1.68, 0.03], [0.07, 0.08, 0.07], SKIN_DARK, null, 4, 6);
+    const ab = arm.g('bandage');
+    wrapStack(ab, x + 0.02 * s, 2.0, 2.44, 0, 0.16, 0.16, 4, 400 + s * 11, 0.22, 0.3);
+    wrapStack(ab, x + 0.05 * s, 1.73, 2.02, 0.01, 0.13, 0.13, 3, 420 + s * 13, 0.24, 0.35);
+    ab.box(x + 0.02 * s, 2.34, 0.082, 0.1, 0.13, 0.012, FLESH);
+    tube(ab, [x + 0.025 * s, 2.28, 0.09], [x + 0.025 * s, 2.42, 0.09], 0.017, 0.015, BONE, 4);
+    tube(arm.g('gold'), [x + 0.015 * s, 2.15, 0], [x + 0.02 * s, 2.22, 0], 0.095, 0.095, W, 8);
+    tube(arm.g('gold'), [x + 0.05 * s, 1.8, 0.01], [x + 0.055 * s, 1.9, 0.01], 0.08, 0.08, W, 8);
+    ab.box(x + 0.06 * s, 1.68, 0.03, 0.12, 0.1, 0.07, WRAP_DARK); // bony palm
+    for (let f = 0; f < 4; f++) {
+      const fx = x + 0.06 * s + (f - 1.5) * 0.03;
+      const a = [fx, 1.64, 0.05], b = [fx + (f - 1.5) * 0.01, 1.53, 0.1], c = [fx + (f - 1.5) * 0.016, 1.43, 0.09];
+      beam(ab, a, b, 0.026, 0.024, LEATHER, [0, 0, 1], 0.01);
+      beam(ab, b, c, 0.02, 0.02, BONE, [0, 0, 1], 0.01);
+      tube(ab, c, [fx + (f - 1.5) * 0.02, 1.35, 0.11], 0.013, 0.002, CLAW, 4);
+    }
+    strip(ab, [x + 0.07 * s, 1.95, -0.05], 0.34, 0.055, s > 0 ? STAIN : WRAP_MID, true);
   }
-  const hx = -0.6, hy = 1.68, hz = 0.03;
+  const hx = -0.48, hy = 1.68, hz = 0.03;
   const staff = m.part('staff', [hx, hy, hz], 'armR');
   for (let k = 0; k < 10; k++) {
     const y0 = 0.05 + k * 0.305;
@@ -452,7 +534,7 @@ export function buildPharaoh(key = 'tutankhamun', look = {}) {
     const phase = s === 'phase3' || A.bossPhase === 3 ? 3 : s === 'phase2' || A.bossPhase === 2 ? 2 : 1;
     if (s === 'slamWind' || s === 'orbWind' || s === 'summon') lastWind = s;
 
-    let torsoRx = 0.05 + Math.sin(t * 0.8) * 0.03, torsoRy = Math.sin(t * 0.7) * 0.08;
+    let torsoRx = 0.17 + Math.sin(t * 0.8) * 0.03, torsoRy = Math.sin(t * 0.7) * 0.08; // hunched
     let armRx = -0.3, armRz = -0.08, armLx = -0.15 + Math.sin(ph) * 0.2 * mv, armLz = 0.15, staffPitch = 0;
     let rootZ = 0, rootY = Math.abs(Math.sin(ph)) * 0.05 * mv, impact = 0, charge = 0;
 
@@ -514,6 +596,11 @@ export function buildPharaoh(key = 'tutankhamun', look = {}) {
     P.rot('robe', 0, 0, Math.sin(ph) * 0.05 * mv);
     P.rot('torso', torsoRx, torsoRy, 0);
     P.rot('head', Math.sin(t * 0.9) * 0.04 - torsoRx * 0.5, -torsoRy * 0.6);
+    // the jaw hangs slack, gapes when it casts and roars when it wakes
+    let jawOpen = 0.1 + 0.05 * Math.sin(t * 2.1) + 0.45 * charge + 0.5 * impact;
+    if (s === 'waking') jawOpen = 0.55 + 0.12 * Math.sin(t * 30);
+    if (s === 'crumble') jawOpen = 0.7;
+    P.rot('jaw', Math.min(0.8, jawOpen));
     P.rot('armR', armRx, 0, armRz);
     P.rot('armL', armLx, 0, armLz);
     // Staff pitch is given in world terms: cancel the parents' tilt.

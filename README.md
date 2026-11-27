@@ -66,9 +66,21 @@ its own colours, floor names, look and twist on the boss fight:
 | VI | Ramesses II | blue war crown, fire-orange glow | 25% more health, wider slams |
 
 Pyramid VII starts the list again, with the stats still scaling up. Every
-pharaoh slams, fires orb rings (from the first phase on), summons servants and,
-from phase 2, calls down curse rain on you. The roster lives in
-`src/game/pharaohs.js`.
+pharaoh is a mummified king (bandaged husk, skull face, burning eyes, rotted
+robes) under its crown. It slams, fires orb rings (from the first phase on),
+summons servants and, from phase 2, calls down curse rain on you. Only those
+telegraphed attacks hurt: standing right next to a pharaoh is safe. The roster
+lives in `src/game/pharaohs.js`.
+
+## Tomb creatures
+Besides mummies, bats, scarabs and elemental spirits, the tombs hold:
+
+- **Cobras.** They slither in, rear back with the hood spread before biting,
+  and spit venom from a few metres away. A venom hit slows you.
+- **Guardian statues** (from floor 2). Limestone temple hounds and sacred cats
+  sit on low plinths and can't be harmed. Walk close (or hit one) and the stone
+  cracks away. The hound crouches, then pounces. The cat weaves in, then
+  pounces or rakes twice.
 
 ## Dev panel
 Click or tap the top-left corner of the screen (over the first heart) and
@@ -83,7 +95,9 @@ stairwell to the next floor. Continuing to another pyramid plays a scene of
 the explorer sailing down the Nile at dusk toward the next pyramid. When you
 die, a third scene plays where you fell: the camera circles down to your body,
 your torch gutters out, sand trickles from the ceiling and your soul rises
-before the darkness closes in. Press any key, click or tap to skip any of them.
+before the darkness closes in. Beating a pharaoh plays a fourth: its spirit
+rises from the dust in its own colour while gold light floods the tomb and
+treasure spills out, then the victory card. Press any key, click or tap to skip any of them.
 They are built from the game's own geometry in `src/game/cutscene.js`.
 
 ## Project layout

@@ -551,6 +551,38 @@ export function createAudio() {
       return 0.4;
     },
 
+    // Cobra: a long breathy hiss.
+    hiss: (o, t, p) => {
+      noiseBurst(o, t, { type: 'highpass', freq: 3200 * p, a: 0.04, d: 0.5, hold: 0.15, gain: 0.32 });
+      noiseBurst(o, t, { type: 'bandpass', freq: 6500 * p, q: 2, a: 0.03, d: 0.45, hold: 0.1, gain: 0.18 });
+      return 0.8;
+    },
+
+    // Temple hound: a snarl, then two sharp barks.
+    bark: (o, t, p) => {
+      noiseBurst(o, t, { type: 'lowpass', freq: 380 * p, q: 3, a: 0.03, d: 0.25, gain: 0.35, brown: true });
+      for (const dt of [0.12, 0.34]) {
+        formantVoice(o, t + dt, { freq: rand(170, 200) * p, freqEnd: 120 * p, a: 0.008, d: 0.13, gain: 0.45, f1: 800, f1End: 520, f2: 1500, vibrato: 0.1 });
+        noiseBurst(o, t + dt, { freq: 1200 * p, q: 1, a: 0.004, d: 0.08, gain: 0.2 });
+      }
+      return 0.6;
+    },
+
+    // Sacred cat: a rising, wavering yowl with a spitting hiss on the end.
+    yowl: (o, t, p) => {
+      formantVoice(o, t, { freq: 380 * p, freqEnd: 620 * p, a: 0.08, d: 0.4, gain: 0.32, f1: 900, f1End: 1400, f2: 2200, vibrato: 7 });
+      noiseBurst(o, t + 0.42, { type: 'highpass', freq: 4000 * p, a: 0.01, d: 0.18, gain: 0.25 });
+      return 0.7;
+    },
+
+    // Stone cracking: dry snaps and a low grinding thud.
+    stoneCrack: (o, t, p) => {
+      for (let i = 0; i < 9; i++) noiseBurst(o, t + rand(0, 0.5) * (i / 9 + 0.2), { type: 'highpass', freq: rand(1800, 4200) * p, a: 0.001, d: rand(0.01, 0.04), gain: rand(0.2, 0.45) });
+      noiseBurst(o, t, { type: 'lowpass', freq: 260 * p, q: 1.5, a: 0.02, d: 0.6, gain: 0.5, brown: true });
+      tone(o, t + 0.05, { freq: 70 * p, freqEnd: 45 * p, a: 0.01, d: 0.35, gain: 0.35 });
+      return 0.8;
+    },
+
     // Fire bolt: roaring whoosh plus crackles.
     spiritFire: (o, t, p) => {
       noiseBurst(o, t, { type: 'lowpass', freq: 250 * p, freqEnd: 2400 * p, q: 1.5, a: 0.08, d: 0.45, gain: 0.6, brown: false });
@@ -683,6 +715,7 @@ export function createAudio() {
     mummyGroan: [0.8, 0.5, 0.1], mummyWake: [0.95, 0.75, 0.06], potBreak: [0.8, 0.3, 0.1], scarabSkitter: [0.55, 0.25, 0.1], spiritFire: [0.75, 0.35, 0.08],
     spiritWater: [0.75, 0.4, 0.08], spiritSand: [0.65, 0.35, 0.08], spiritStorm: [0.6, 0.35, 0.08],
     bossRoar: [1, 0.7, 0.03], bossSummon: [0.9, 0.7, 0], heal: [0.8, 0.5, 0], oilRefill: [0.7, 0.35, 0.05],
+    hiss: [0.6, 0.35, 0.1], bark: [0.8, 0.45, 0.08], yowl: [0.7, 0.4, 0.08], stoneCrack: [0.85, 0.5, 0.08],
     torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0], oar: [0.6, 0.45, 0.1],
   };
 

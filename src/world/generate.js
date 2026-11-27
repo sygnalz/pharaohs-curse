@@ -1006,6 +1006,25 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     for (let k = 0; k < n; k++) { const [x, z] = cells[k % cells.length]; spawns.push({ type: 'scarab', gx: x, gz: z, element: null, sleeping: false }); }
     for (const [x, z] of cells) mark(x, z);
   }
+  // Cobras, coiled anywhere, a few more on each floor.
+  const nCobras = scaled(1 + f * 0.8);
+  for (let i = 0; i < nCobras; i++) {
+    const c = pickCell(spawnOk);
+    if (!c) break;
+    spawns.push({ type: 'cobra', gx: c[0], gz: c[1], element: null, sleeping: false });
+    mark(c[0], c[1]);
+  }
+  // Guardian statues from floor 2 up: temple hounds and sacred cats sitting in
+  // rooms; they wake when you come close.
+  if (f >= 1) {
+    const nStatues = scaled(1 + f * 0.7);
+    for (let i = 0; i < nStatues; i++) {
+      const c = pickCell((x, z) => spawnOk(x, z) && inRoom(x, z) && roomAt(x, z).kind !== 'start' && !nearOpening(x, z, roomAt(x, z)));
+      if (!c) break;
+      spawns.push({ type: rng.chance(0.5) ? 'dog' : 'cat', gx: c[0], gz: c[1], element: null, sleeping: false }); // always start as statues
+      mark(c[0], c[1]);
+    }
+  }
   // Elemental spirits from floor 2 up.
   if (f >= 1) {
     const weights = f === 3 ? [['water', 6], ['fire', 1], ['sand', 1]]
