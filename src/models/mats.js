@@ -46,6 +46,8 @@ export const MAT = {
   fur: make({ color: [1, 1, 1], roughness: 0.95 }),
   statueStone: make({ color: [0.82, 0.76, 0.64], roughness: 0.75 }),
   catEye: make({ roughness: 1, emissive: [1.2, 4.2, 0.8] }),
+  sphinxGlow: make({ roughness: 1, emissive: [3.2, 2.0, 0.6], blend: 'add', pulse: 0.4 }),
+  sphinxEye: make({ roughness: 1, emissive: [4.5, 2.6, 0.6] }),
   venomAdd: make({ roughness: 1, emissive: [0.9, 3.2, 0.3], blend: 'add', pulse: 0.5 }),
   heartHalo: make({ roughness: 1, emissive: [2.8, 0.7, 0.35], blend: 'add', pulse: 0.5 }),
 };

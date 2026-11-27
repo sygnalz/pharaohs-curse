@@ -15,6 +15,7 @@ export const CELL = { WALL: 0, FLOOR: 1, DOOR: 2, STAIRS: 3, START: 4, PIT: 5 };
 const SIZES = [41, 37, 33, 29, 25, 23, 21];
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const BOSS_FLOOR = 6;
+export const SPHINX_FLOOR = 3; // floor 4: the Sphinx guards the stairs in a larger court
 const SAFE_RADIUS = 6; // no enemies / traps this close to the start (tiles)
 
 /** Yaw that turns a model's local +Z to face direction (dx, dz). */
@@ -455,6 +456,7 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
   const N = SIZES[Math.min(floorIndex, SIZES.length - 1)];
   const ctx = makeCtx(N, rng, floorIndex);
   const isBoss = floorIndex === BOSS_FLOOR;
+  const isSphinx = floorIndex === SPHINX_FLOOR;
   const theme = themeIn || THEMES[Math.min(floorIndex, THEMES.length - 1)];
 
   // --- 1. Rooms -----------------------------------------------------------
@@ -473,9 +475,12 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     const sz = top ? 1 + 2 * rng.int(0, 1) : N - 1 - sh - 2 * rng.int(0, 1);
     startRoom = addRoom(ctx, sx, sz, sw, sh, 'start');
     // Stairs pocket: the best of several tries far from the start (straight-line).
+    // (floor 4: a 7x7 court for the Sphinx, falling back to 5x5 if it won't fit)
     let best = null;
-    for (let t = 0; t < 60; t++) {
-      const w = rng.pick([3, 3, 5]), h = rng.pick([3, 5]);
+    for (let t = 0; t < (isSphinx ? 140 : 60); t++) {
+      const big = isSphinx && t < 100;
+      const w = big ? 7 : isSphinx ? 5 : rng.pick([3, 3, 5]), h = big ? 7 : isSphinx ? 5 : rng.pick([3, 5]);
+      if (isSphinx && t === 100 && best) break;
       const x = oddIn(rng, 1, N - 2, w), z = oddIn(rng, 1, N - 2, h);
       if (x < 0 || z < 0 || !roomFits(ctx, x, z, w, h)) continue;
       const d = Math.hypot(x + w / 2 - (sx + sw / 2), z + h / 2 - (sz + sh / 2));
@@ -576,6 +581,18 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     for (const [x, z] of sealedRoom.cells) if (d[z * N + x] > bestD) { bestD = d[z * N + x]; stairs = { gx: x, gz: z }; }
     ctx.set(stairs.gx, stairs.gz, CELL.STAIRS);
   }
+  // The Sphinx lies in the middle of its court, between the door and the stairs.
+  let sphinx = null;
+  if (isSphinx) {
+    const cx = sealedRoom.x + (sealedRoom.w - 1) / 2, cz = sealedRoom.z + (sealedRoom.h - 1) / 2;
+    let bestD = Infinity;
+    for (const [x, z] of sealedRoom.cells) {
+      if (ctx.at(x, z) !== CELL.FLOOR || (x === door.ix && z === door.iz)) continue;
+      const dd = Math.hypot(x - cx, z - cz);
+      if (dd < bestD) { bestD = dd; sphinx = { gx: x, gz: z }; }
+    }
+    if (sphinx) sphinx.faceX = door.gx - sphinx.gx, sphinx.faceZ = door.gz - sphinx.gz; // looks toward the door
+  }
 
   // Generated content collections.
   const spawns = [], traps = [], pickups = [], lights = [], props = [];
@@ -584,6 +601,7 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
   const isUsed = (x, z) => used[z * N + x] === 1;
   mark(start.gx, start.gz);
   mark(stairs.gx, stairs.gz);
+  if (sphinx) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (ctx.inb(sphinx.gx + dx, sphinx.gz + dz)) mark(sphinx.gx + dx, sphinx.gz + dz);
   for (const [dx, dz] of [[0, 0], ...DIRS]) {
     if (ctx.inb(door.ox + dx, door.oz + dz)) mark(door.ox + dx, door.oz + dz);
     if (ctx.inb(door.ix + dx, door.iz + dz)) mark(door.ix + dx, door.iz + dz);
@@ -1236,6 +1254,7 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     props,
     pots,
     boss,
+    sphinx,
     theme,
   };
 }

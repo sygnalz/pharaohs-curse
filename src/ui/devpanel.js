@@ -238,6 +238,9 @@ export function createDevPanel(game, root = document.body) {
     const phr = row(ph);
     for (const p of dev.pharaohs()) phr.append(btn(p.name, () => { dev.spawnPharaoh(p.key); say(`${p.name}, ${p.epithet}, awakens.`); }));
     ph.append(h('div', 'dv-sub', 'Beating a Pharaoh ends the pyramid, as in the real fight.'));
+    const sxr = row(ph);
+    sxr.append(btn('Great Sphinx', () => { dev.spawnSphinx(); say('The Great Sphinx rises.'); }),
+      btn('Defeat Sphinx', () => say(dev.defeatSphinx() ? 'The Sphinx crumbles.' : 'No Sphinx here.', false)));
 
     // player & world
     const pl = section(body, 'Player & world');

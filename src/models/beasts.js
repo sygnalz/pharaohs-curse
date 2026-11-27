@@ -8,34 +8,57 @@ import { ModelDef, beam, tube, ellipsoid, polytube, hash, gait, seg, easeInOut, 
 const W = [1, 1, 1];
 
 // ------------------------------------------------------------------ cobra
-// Coiled on the floor with its front third raised; the hood flares when it
-// rears to strike or spit. Facing +Z, ~0.8 tall reared.
+// Slithers stretched out in an S-wave; coils up with its front third raised
+// and the hood spread only to strike or spit. Facing +Z, ~0.8 tall reared.
 const SCALE_DARK = [0.2, 0.18, 0.1];
 const SCALE_MID = [0.34, 0.3, 0.16];
 const SCALE_BAND = [0.62, 0.52, 0.3];
 const BELLY = [0.78, 0.68, 0.44];
 
+// The body is a chain of short segments. Each frame they are laid along one of
+// two paths, blended by anim.coil (0..1, smoothed by gameplay):
+//   coil 0 - slithering: stretched out behind the head in a travelling S-wave,
+//            the head carried low and forward, hood folded
+//   coil 1 - coiled: wound in a flat spiral with the front third raised and
+//            the hood spread, ready to strike or spit
+const SEGS = 16, SEG_LEN = 0.09;
+const segRadius = (i) => 0.062 - (i / SEGS) * 0.045;
+
+/** Coil path: joint positions [x, y, z] from the neck base inward (arc-length spaced). */
+function coilJoints() {
+  const pts = [];
+  let a = 0, r = 0.26;
+  const cz = -0.06;
+  for (let i = 0; i <= SEGS; i++) {
+    pts.push([Math.sin(a) * r, 0.055 + (1 - r / 0.26) * 0.07, cz + Math.cos(a) * r]);
+    // step one segment length along the spiral; the radius shrinks as it winds in
+    const da = SEG_LEN / Math.max(0.06, r);
+    a += da;
+    r = Math.max(0.06, r - 0.013);
+  }
+  return pts;
+}
+
 export function buildCobra() {
   const m = new ModelDef('cobra', { radius: 0.35, height: 0.8 });
-  // the coil: a flat spiral of tapering segments on the ground
-  const coil = m.part('coil', [0, 0, 0]);
-  const cg = coil.g('snake');
-  let prev = null;
-  const N = 26;
-  for (let i = 0; i <= N; i++) {
-    const k = i / N, a = k * Math.PI * 3.3 + 0.6, r = 0.08 + k * 0.24;
-    const pt = [Math.sin(a) * r, 0.055 + (1 - k) * 0.05, Math.cos(a) * r - 0.06];
-    if (prev) tube(cg, prev, pt, 0.025 + k * 0.035, 0.025 + (k + 1 / N) * 0.035, i % 3 ? SCALE_MID : SCALE_DARK, 6);
-    prev = pt;
+  const COIL = coilJoints();
+  // rest layout: a straight line behind the neck base (z = 0.2), so moves are offsets from here
+  const REST = [];
+  for (let i = 0; i < SEGS; i++) REST.push([0, 0.055, 0.2 - (i + 0.5) * SEG_LEN]);
+  for (let i = 0; i < SEGS; i++) {
+    const part = m.part('seg' + i, REST[i]);
+    const g = part.g('snake');
+    const [x, y, z] = REST[i], r0 = segRadius(i), r1 = segRadius(i + 1);
+    // overlap a little so the joints never open up
+    tube(g, [x, y, z + SEG_LEN * 0.62], [x, y, z - SEG_LEN * 0.62], r0, r1, i % 3 === 1 ? SCALE_BAND : i % 2 ? SCALE_DARK : SCALE_MID, 7);
+    ellipsoid(g, [x, y - r0 * 0.55, z], [r0 * 0.75, r0 * 0.35, SEG_LEN * 0.5], BELLY, null, 3, 5);
   }
-  const base = prev; // where the raised neck leaves the coil (front)
 
-  // neck: rises from the coil and curves forward to the head
-  const neck = m.part('neck', [0, 0.08, 0.2], 'coil');
+  // neck: rises from the front of the body and curves to the head
+  const neck = m.part('neck', [0, 0.06, 0.2]);
   const ng = neck.g('snake');
-  const pts = [[0, 0.08, 0.2], [0, 0.26, 0.2], [0, 0.44, 0.17], [0, 0.6, 0.15], [0, 0.7, 0.19]];
-  tube(ng, base, pts[0], 0.06, 0.058, SCALE_MID, 6);
-  for (let i = 0; i < pts.length - 1; i++) tube(ng, pts[i], pts[i + 1], 0.058 - i * 0.006, 0.052 - i * 0.006, i % 2 ? SCALE_DARK : SCALE_MID, 7);
+  const pts = [[0, 0.06, 0.2], [0, 0.26, 0.2], [0, 0.44, 0.17], [0, 0.6, 0.15], [0, 0.7, 0.19]];
+  for (let i = 0; i < pts.length - 1; i++) tube(ng, pts[i], pts[i + 1], 0.062 - i * 0.006, 0.056 - i * 0.006, i % 2 ? SCALE_DARK : SCALE_MID, 7);
   for (let i = 0; i < 4; i++) ellipsoid(ng, [0, 0.16 + i * 0.13, 0.245 - i * 0.012], [0.04, 0.05, 0.02], BELLY, null, 3, 5); // belly plates
 
   // hood: a wide flattened shield behind the head, on its own part so it flares
@@ -58,9 +81,30 @@ export function buildCobra() {
   for (const s of [1, -1]) tube(jaw.g('bone'), [0.02 * s, 0.715, 0.3], [0.02 * s, 0.69, 0.31], 0.006, 0.001, W, 4); // fangs
   beam(jaw.g('redEye'), [0, 0.703, 0.3], [0, 0.7, 0.37], 0.01, 0.004, W); // tongue
 
+  const J = []; for (let i = 0; i <= SEGS; i++) J.push([0, 0, 0]);
   m.pose((A, P) => {
     const t = A.t, s = A.state, a = A.attack, mv = A.move;
-    // idle: a slow hypnotic sway; moving: the coil ripples
+    const c = typeof A.coil === 'number' && A.coil === A.coil ? Math.max(0, Math.min(1, A.coil)) : 1;
+    const cc = c * c * (3 - 2 * c);
+    // travelling wave: crests run from head to tail, faster when moving
+    const phase = t * (4 + 9 * mv);
+    for (let i = 0; i <= SEGS; i++) {
+      const d = i * SEG_LEN;
+      const amp = 0.13 * Math.min(1, 0.25 + d / 0.5) * (0.35 + 0.65 * Math.max(mv, 0.3));
+      const sx = Math.sin(d * 7.5 - phase) * amp, sz = 0.2 - d;
+      const k = COIL[i];
+      J[i][0] = sx + (k[0] - sx) * cc;
+      J[i][1] = 0.05 + (k[1] - 0.05) * cc;
+      J[i][2] = sz + (k[2] - sz) * cc;
+    }
+    for (let i = 0; i < SEGS; i++) {
+      const a0 = J[i], a1 = J[i + 1], R = REST[i];
+      const dx = a0[0] - a1[0], dy = a0[1] - a1[1], dz = a0[2] - a1[2];
+      const yaw = Math.atan2(dx, dz), pitch = -Math.atan2(dy, Math.hypot(dx, dz));
+      P.rot('seg' + i, pitch, yaw, 0).move('seg' + i, (a0[0] + a1[0]) / 2 - R[0], (a0[1] + a1[1]) / 2 - R[1], (a0[2] + a1[2]) / 2 - R[2]);
+    }
+    // the neck follows the front of the body: laid low and forward while slithering
+    const lead = Math.sin(-phase) * 0.13 * 0.6 * (1 - cc);
     let neckX = Math.sin(t * 1.7) * 0.06, neckY = Math.sin(t * 1.1) * 0.25, neckZ = Math.sin(t * 1.3) * 0.08;
     let hood = 0.75 + 0.1 * Math.sin(t * 2), jawOpen = 0, lunge = 0;
     if (s === 'rear' || s === 'spitWind') {
@@ -75,10 +119,17 @@ export function buildCobra() {
       neckX = 0.75 * (1 - Math.min(1, a)); hood = 0.9; jawOpen = 0.2;
     }
     if (A.hurt > 0) { neckX -= 0.4 * A.hurt; hood += 0.2 * A.hurt; }
-    P.rot('coil', 0, Math.sin(t * 6) * 0.12 * mv, 0).move('coil', 0, 0, lunge);
-    P.rot('neck', neckX, neckY, neckZ + Math.sin(t * 7) * 0.12 * mv);
+    // slithering: neck nearly flat, head low and looking ahead, hood folded, tongue flicking
+    const flat = 1 - cc;
+    neckX = neckX * cc + 1.32 * flat;
+    neckY = neckY * cc + Math.atan2(lead, 0.5) * flat;
+    neckZ *= cc;
+    hood = hood * cc + 0.3 * flat;
+    if (flat > 0.5) jawOpen = Math.max(jawOpen, Math.sin(t * 9) > 0.85 ? 0.25 : 0);
+    P.move('root', 0, 0, lunge);
+    P.rot('neck', neckX, neckY, neckZ);
     P.scale('hood', hood, 1, 1);
-    P.rot('head', -neckX * 0.6, 0, 0);
+    P.rot('head', -neckX * (0.6 * cc + 1.0 * flat), 0, 0);
     P.rot('jaw', jawOpen);
   });
   return m;
@@ -217,5 +268,130 @@ export function buildGuardian(kind, stone = false) {
     P.rot('tail', tailX + Math.sin(t * (kind === 'cat' ? 2.2 : 5)) * 0.25 * (1 - sit), Math.sin(t * 3) * 0.3 * (1 - sit));
   });
   void hash; void beam;
+  return m;
+}
+
+// ------------------------------------------------------------------ sphinx
+// The Great Sphinx of floor 4: a sandstone lion with a pharaoh's head. It
+// lies like the court statues ('dormant') until woken, then stalks, pounces,
+// rakes with a forepaw and breathes sand. Glowing cracks run through the
+// stone once it lives, brighter in its second phase. Facing +Z, ~2.6 tall.
+const SPX = [1.0, 0.84, 0.6], SPX_DARK = [0.8, 0.64, 0.44], SPX_FACE = [1.05, 0.9, 0.68];
+const CRUMBLE = [0.85, 0.75, 0.6];
+
+export function buildSphinx() {
+  const m = new ModelDef('sphinx', { radius: 1.05, height: 2.6 });
+  const ST = 'statueStone';
+  // body pivots at the hips
+  const body = m.part('body', [0, 1.0, -0.9]);
+  const b = body.g(ST);
+  ellipsoid(b, [0, 1.12, -0.1], [0.52, 0.48, 1.1], SPX, null, 6, 10);
+  ellipsoid(b, [0, 1.3, 0.72], [0.6, 0.6, 0.5], SPX, null, 6, 10); // chest
+  for (const s of [1, -1]) ellipsoid(b, [0.36 * s, 1.0, -0.88], [0.3, 0.46, 0.46], SPX_DARK, null, 5, 8); // haunches
+  for (let k = 0; k < 5; k++) b.box(0, 1.58, -0.75 + k * 0.28, 0.12, 0.04, 0.12, SPX_DARK); // spine ridge
+  // glowing cracks through the stone (hidden while dormant)
+  const cracks = m.part('cracks', [0, 1.0, -0.9], 'body');
+  const cg = cracks.g('sphinxGlow');
+  const CR = [[0.5, 1.2, 0.1, 0.4, 0.9, -0.4], [-0.52, 1.1, 0.2, -0.45, 0.8, -0.3], [0.45, 1.4, 0.8, 0.3, 1.05, 1.05], [-0.4, 1.5, 0.75, -0.55, 1.1, 0.55], [0.2, 1.58, -0.6, 0.35, 1.4, -1.0], [-0.25, 1.57, -0.2, -0.4, 1.3, -0.65]];
+  for (const [x0, y0, z0, x1, y1, z1] of CR) beam(cg, [x0, y0, z0], [x1, y1, z1], 0.035, 0.02, W, [x0 > 0 ? 1 : -1, 0, 0]);
+
+  // head: a pharaoh's face under a striped nemes
+  const head = m.part('head', [0, 1.75, 1.0], 'body');
+  const hs = head.g(ST);
+  tube(hs, [0, 1.4, 0.85], [0, 1.95, 1.08], 0.34, 0.28, SPX, 8);
+  ellipsoid(hs, [0, 2.15, 1.2], [0.27, 0.32, 0.27], SPX_FACE, null, 5, 8);
+  hs.box(0, 2.12, 1.4, 0.36, 0.4, 0.12, SPX_FACE); // flat face
+  hs.box(0, 2.1, 1.47, 0.07, 0.13, 0.07, SPX_DARK); // nose
+  hs.box(0, 2.28, 1.45, 0.34, 0.05, 0.05, SPX_DARK); // brow
+  for (const s of [1, -1]) {
+    hs.box(0.09 * s, 2.21, 1.45, 0.1, 0.06, 0.04, [0.3, 0.24, 0.18]); // sockets
+    head.g('sphinxEye').box(0.09 * s, 2.21, 1.47, 0.07, 0.035, 0.02, W);
+  }
+  // nemes: striped dome and the long lappets falling either side of the face
+  for (let k = 0; k < 6; k++) {
+    const r0 = 0.42 - k * 0.035;
+    head.g(k % 2 ? 'lapis' : 'gold').cylinder(0, 2.06 + k * 0.08, 1.12, r0, r0 - 0.03, 0.08, W, null, 10, k === 5);
+  }
+  for (let k = 0; k < 5; k++) {
+    for (const s of [1, -1]) head.g(k % 2 ? 'lapis' : 'gold').box(0.33 * s, 2.0 - k * 0.12, 1.28, 0.16, 0.12, 0.14, W);
+    head.g(k % 2 ? 'lapis' : 'gold').box(0, 2.0 - k * 0.1, 0.84, 0.5 - k * 0.04, 0.1, 0.12, W);
+  }
+  tube(head.g('gold'), [0, 2.5, 1.36], [0, 2.62, 1.44], 0.045, 0.035, W, 6); // uraeus
+  ellipsoid(head.g('lapis'), [0, 2.64, 1.45], [0.06, 0.07, 0.04], W, null, 3, 6);
+  // jaw with the false beard: drops open to roar and breathe sand
+  const jaw = m.part('jaw', [0, 2.0, 1.32], 'head');
+  jaw.g(ST).box(0, 1.96, 1.4, 0.26, 0.08, 0.12, SPX_FACE);
+  jaw.g(ST).box(0, 1.99, 1.38, 0.2, 0.03, 0.1, [0.2, 0.15, 0.1]); // mouth
+  jaw.g('gold').box(0, 1.8, 1.42, 0.09, 0.3, 0.08, W); // beard
+
+  // legs: front pair from the chest (children of the body), back pair from the root
+  for (const s of [1, -1]) {
+    const L = s > 0 ? 'L' : 'R', x = 0.34 * s;
+    const fl = m.part('legF' + L, [x, 1.05, 0.78], 'body');
+    const fg = fl.g(ST);
+    tube(fg, [x, 1.1, 0.78], [x, 0.5, 0.86], 0.22, 0.17, SPX, 7);
+    tube(fg, [x, 0.5, 0.86], [x, 0.14, 0.86], 0.17, 0.15, SPX, 7);
+    ellipsoid(fg, [x, 0.13, 1.02], [0.2, 0.13, 0.3], SPX_DARK, null, 4, 7);
+    for (let c = -1; c <= 1; c++) tube(fl.g('bone'), [x + c * 0.08, 0.12, 1.28], [x + c * 0.09, 0.03, 1.38], 0.025, 0.004, [0.9, 0.85, 0.7], 4);
+    const bl = m.part('legB' + L, [x * 1.1, 1.05, -0.9]);
+    const bg = bl.g(ST);
+    tube(bg, [x * 1.1, 0.9, -0.9], [x * 1.1, 0.5, -1.15], 0.2, 0.15, SPX, 7);
+    tube(bg, [x * 1.1, 0.5, -1.15], [x * 1.1, 0.14, -1.0], 0.15, 0.13, SPX, 7);
+    ellipsoid(bg, [x * 1.1, 0.12, -0.9], [0.18, 0.12, 0.26], SPX_DARK, null, 4, 7);
+  }
+  // tail with a tuft
+  const tail = m.part('tail', [0, 1.2, -1.15], 'body');
+  polytube(tail.g(ST), [[0, 1.2, -1.15], [0.1, 0.95, -1.5], [0.18, 0.55, -1.6], [0.3, 0.3, -1.45]], 0.07, SPX, 6);
+  ellipsoid(tail.g(ST), [0.32, 0.25, -1.4], [0.12, 0.14, 0.12], SPX_DARK, null, 4, 6);
+
+  m.pose((A, P) => {
+    const t = A.t, s = A.state, a = A.attack, mv = A.move;
+    let lie = s === 'dormant' ? 1 : s === 'waking' ? 1 - easeInOut(seg(a, 0.35, 1)) : 0;
+    if (s === 'dying') lie = easeInOut(seg(a, 0, 0.6));
+    const walk = mv * (1 - lie), ph = gait(A, 5.5), sw = Math.sin(ph);
+    let rootY = -0.62 * lie + Math.abs(sw) * 0.04 * walk, bodyX = 0, headX = 0, jaw = 0.02;
+    let fL = -1.45 * lie + sw * 0.5 * walk, fR = -1.45 * lie - sw * 0.5 * walk;
+    let bL = -1.25 * lie - sw * 0.45 * walk, bR = -1.25 * lie + sw * 0.45 * walk;
+    let raiseR = 0, tailX = -0.5 * lie + Math.sin(t * 1.6) * 0.15 * (1 - lie);
+    const tailY = Math.sin(t * 1.1) * 0.3 * (1 - lie);
+    if (s === 'waking') {
+      const shake = Math.sin(t * 60) * 0.03 * (1 - seg(a, 0.5, 1));
+      P.rot('root', 0, shake, shake);
+      jaw = 0.5 * seg(a, 0.45, 0.8) * (1 - seg(a, 0.9, 1));
+      headX = -0.3 * seg(a, 0.45, 0.8) * (1 - seg(a, 0.9, 1));
+    } else if (s === 'crouch') {
+      // pounce telegraph: low and coiled
+      const k = easeInOut(Math.min(1, a));
+      rootY -= 0.3 * k; bodyX += 0.12 * k; headX -= 0.1 * k; fL -= 0.3 * k; fR -= 0.3 * k; bL -= 0.5 * k; bR -= 0.5 * k; tailX -= 0.4 * k; jaw = 0.3 * k;
+    } else if (s === 'leap') {
+      const k = flare(Math.min(1, a));
+      rootY += 0.6 * k; bodyX -= 0.2 * k; fL -= 1.0; fR -= 1.0; bL += 0.8; bR += 0.8; jaw = 0.7; tailX -= 0.5;
+    } else if (s === 'swipeWind') {
+      // right forepaw raised high, then the rake down
+      const k = easeInOut(Math.min(1, a / 0.8)), hit = seg(a, 0.8, 1);
+      bodyX -= 0.25 * k * (1 - hit); raiseR = -2.0 * k * (1 - hit) + 0.3 * hit; headX = 0.1 * k; jaw = 0.4 * k;
+      rootY += 0.1 * k * (1 - hit);
+    } else if (s === 'breathWind' || s === 'breath') {
+      const k = s === 'breath' ? 1 : easeInOut(Math.min(1, a));
+      headX = -0.3 * k + (s === 'breath' ? 0.35 : 0); jaw = 0.9 * k; bodyX -= 0.08 * k;
+    } else if (s === 'roar') {
+      headX = -0.45 * flare(a); jaw = 1.0 * flare(a); bodyX -= 0.15 * flare(a);
+    }
+    if (s === 'dying') { P.tint = CRUMBLE; rootY -= 0.4 * seg(a, 0.5, 1); jaw = 0.6; headX = 0.4 * a; }
+    if (A.hurt > 0) { bodyX -= 0.1 * A.hurt; jaw += 0.2 * A.hurt; }
+    P.move('root', 0, rootY, 0);
+    P.rot('body', bodyX);
+    P.rot('head', headX - bodyX + Math.sin(t * 0.8) * 0.04 * (1 - lie), tailY * 0.4 * (1 - walk));
+    P.rot('jaw', jaw);
+    P.rot('legFL', fL - bodyX).rot('legFR', fR - bodyX + raiseR, 0, raiseR ? -0.25 : 0);
+    P.rot('legBL', bL).rot('legBR', bR);
+    P.rot('tail', tailX, tailY);
+    // the cracks only burn once it lives; brighter in phase 2 and while winding up
+    if (s === 'dormant') P.hide('cracks');
+    else {
+      const winding = s === 'crouch' || s === 'breathWind' || s === 'swipeWind' ? a : 0;
+      P.glowPart('cracks', Math.max(0.01, (s === 'waking' ? a : 1) * ((A.bossPhase === 2 ? 2.2 : 1) + 1.5 * winding)));
+    }
+  });
   return m;
 }

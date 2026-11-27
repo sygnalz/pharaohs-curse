@@ -11,7 +11,8 @@
 //   pot: state 'v0' | 'v1' | 'v2' picks the variant.  heart: bobs on its own.
 //   phase (optional): gait phase in radians; if omitted walk cycles run on t.
 //   tint  (optional): extra [r,g,b] multiplier for the whole model.
-//   bossPhase (optional, pharaoh): 1..3, same effect as state 'phase2'/'phase3'.
+//   bossPhase (optional, pharaoh / sphinx): 1..3, same effect as state 'phase2'/'phase3'.
+//   coil (optional, cobra): 0 = stretched out slithering, 1 = coiled to attack.
 //
 // Memory: draw() pushes pooled objects. The draw objects, their `model`
 // matrices and `tint` arrays are recycled when beginFrame() is called, so
@@ -26,7 +27,7 @@
 import { buildPlayer, buildHatchet } from './explorer.js';
 import { buildMummy, buildPharaoh, buildSarcophagusLid } from './undead.js';
 import { buildBat, buildScarab } from './critters.js';
-import { buildCobra, buildGuardian } from './beasts.js';
+import { buildCobra, buildGuardian, buildSphinx } from './beasts.js';
 import { buildSpiritFire, buildSpiritWater, buildSpiritSand, buildSpiritStorm, buildOrb } from './spirits.js';
 import { buildKey, buildDoor, buildArrow, buildJar, buildOil, buildTreasure, buildPot, buildHeart } from './items.js';
 import { MAT } from './mats.js';
@@ -43,6 +44,7 @@ const BUILDERS = {
   bat: buildBat,
   scarab: buildScarab,
   cobra: buildCobra,
+  sphinx: buildSphinx,
   dog: () => buildGuardian('dog'),
   dog_statue: () => buildGuardian('dog', true),
   cat: () => buildGuardian('cat'),
@@ -105,7 +107,7 @@ export function createModels(renderer) {
 
   const pool = createPool();
   // Normalised anim (missing fields filled in), reused every call.
-  const A = { t: 0, move: 0, attack: 0, hurt: 0, state: '', phase: NaN, tint: null, bossPhase: 0 };
+  const A = { t: 0, move: 0, attack: 0, hurt: 0, state: '', phase: NaN, tint: null, bossPhase: 0, coil: NaN };
 
   return {
     /** Recycle last frame's pooled draws/matrices. Call once per frame before draw(). */
@@ -125,6 +127,7 @@ export function createModels(renderer) {
       A.phase = typeof a.phase === 'number' ? a.phase : NaN;
       A.tint = a.tint || null;
       A.bossPhase = a.bossPhase || 0;
+      A.coil = typeof a.coil === 'number' ? a.coil : NaN; // cobra: 0 slithering .. 1 coiled
       return def.emit(worldMatrix, A, outDraws, pool);
     },
     has(name) {

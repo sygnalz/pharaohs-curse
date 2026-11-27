@@ -33,6 +33,7 @@ import { WEAPONS, FLOORS as FLOOR_COUNT } from './tuning.js';
 import { pharaohFor, PHARAOHS } from './pharaohs.js';
 import { spawnEnemy } from './enemies/index.js';
 import { createBoss } from './boss.js';
+import { createSphinx } from './sphinx.js';
 import { killEnemy } from './combat.js';
 import { freeSpotNear } from './grid.js';
 
@@ -380,7 +381,15 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     heal: () => { const p = g.player; if (!p) return; p.hp = p.maxHp; p.oil = p.maxOil; p.stamina = p.maxStamina; },
     giveKey: () => { if (g.player) { g.player.hasKey = true; message(g, 'Dev: you hold the scarab key.'); } },
     revealMap: () => { if (g.explored) g.explored.fill(1); },
-    killAll: () => { let n = 0; for (const e of g.enemies) if (!e.dead && !e.isBoss) { killEnemy(g, e); n++; } return n; },
+    spawnSphinx: () => {
+      ensureRun();
+      if (g.guardian && !g.guardian.dead) { const old = g.guardian; g.enemies = g.enemies.filter((e) => e !== old); }
+      const s = nearPlayer(4.5);
+      createSphinx(g, s.x, s.z, { awake: true, facing: Math.atan2(g.player.x - s.x, g.player.z - s.z) });
+      return true;
+    },
+    defeatSphinx: () => { const e = g.guardian; if (e && !e.dead && e.state !== 'dying') { e.hittable = true; e.hp = 0; killEnemy(g, e); return true; } return false; },
+    killAll: () => { let n = 0; for (const e of g.enemies) if (!e.dead && !e.isBoss && !e.heavy) { killEnemy(g, e); n++; } return n; },
     defeatPharaoh: () => { const b = g.boss; if (b && b.state !== 'gone' && b.state !== 'dying') { b.hittable = true; b.hp = 0; killEnemy(g, b); return true; } return false; },
     toggleGod: () => (g.dev.god = !g.dev.god),
     pharaohs: () => PHARAOHS.map((p) => ({ key: p.key, name: p.name, epithet: p.epithet, twist: p.twist })),

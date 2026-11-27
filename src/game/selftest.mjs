@@ -36,6 +36,7 @@ const { spawnEnemy } = await import('./enemies/index.js');
 const { spawnHeart } = await import('./pickups.js');
 const { lineOfSight, isSolid } = await import('../world/collision.js');
 const { POT, MUMMY } = await import('./tuning.js');
+const { damageEnemy } = await import('./combat.js');
 
 // ---------------- fakes ----------------
 let missingModels = false; // flip to test the pot/heart fallback draws
@@ -326,6 +327,21 @@ for (let floor = g.floorIndex; floor < 6; floor++) {
   teleport(d.x + side[0] * 1.3, d.z + side[1] * 1.3);
   step(100);
   assert(g.door.state === 'open', `door opened on floor ${floor}`);
+  if (f.sphinx) {
+    // floor 4: the Sphinx bars the stairs until it is beaten
+    assert(g.guardian && !g.guardian.dead, `Sphinx guards its court (${g.guardian && g.guardian.state})`);
+    teleport(center(f.stairs.gx), center(f.stairs.gz));
+    step(60);
+    assert(g.screen === 'playing' && !g.transition, 'stairs barred while the Sphinx lives');
+    assert(g.guardian.state !== 'dormant', `Sphinx woke (${g.guardian.state})`);
+    const sx = g.guardian;
+    for (let i = 0; i < 3000 && !sx.dead; i++) {
+      g.player.hp = 6;
+      if (sx.hittable && i % 10 === 0) damageEnemy(g, sx, 60, 1, 0, 0);
+      step();
+    }
+    assert(sx.dead, 'Sphinx defeated');
+  }
   teleport(center(f.stairs.gx), center(f.stairs.gz));
   step(60);
   assert(g.screen === 'cutscene' && g.cutscene && g.cutscene.kind === 'stairs', `stairs cutscene plays after floor ${floor}`);

@@ -11,6 +11,7 @@ import { CELL, cellCenter, toCell } from './grid.js';
 import { createPlayer, placePlayer } from './player.js';
 import { spawnFloorEnemies } from './enemies/index.js';
 import { spawnBoss } from './boss.js';
+import { spawnSphinx, guardianAlive } from './sphinx.js';
 import { pyramidTheme } from './pharaohs.js';
 import { setupTraps } from './traps.js';
 import { setupPickups } from './pickups.js';
@@ -63,6 +64,7 @@ export function loadFloor(g, index) {
   g.sandstorm = 0;
   spawnFloorEnemies(g);
   if (index === FLOORS - 1) spawnBoss(g);
+  spawnSphinx(g); // floor 4: the Sphinx guards the stairs
   setupTraps(g);
   setupPickups(g);
   setupPots(g);
@@ -135,7 +137,9 @@ export function updateDoorAndStairs(g, dt) {
 
   // stairs (there are none to take on the last floor: the boss is the exit)
   if (f.index < FLOORS - 1 && f.stairs && !g.transition && (!d || d.state === 'open')) {
-    if (toCell(p.x) === f.stairs.gx && toCell(p.z) === f.stairs.gz) {
+    if (toCell(p.x) === f.stairs.gx && toCell(p.z) === f.stairs.gz && guardianAlive(g)) {
+      message(g, 'The Great Sphinx bars the way up. Defeat it first!', 'sphinxBlock', 4);
+    } else if (toCell(p.x) === f.stairs.gx && toCell(p.z) === f.stairs.gz) {
       sfx(g, 'stairs', p.x, p.z);
       const bonus = SCORE.floorClear * (f.index + 1) + Math.max(0, SCORE.timeBonusSeconds - g.floorTime) * SCORE.timeBonusRate;
       addScore(g, bonus, p.x, p.z);

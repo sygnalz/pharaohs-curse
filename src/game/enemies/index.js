@@ -11,8 +11,9 @@ import { createScarab, updateScarab } from './scarab.js';
 import { createSpirit, updateSpirit } from './spirit.js';
 import { createCobra, updateCobra } from './cobra.js';
 import { createGuardian, updateGuardian } from './guardian.js';
+import { updateSphinx } from '../sphinx.js';
 
-const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit, cobra: updateCobra, dog: updateGuardian, cat: updateGuardian };
+const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit, cobra: updateCobra, dog: updateGuardian, cat: updateGuardian, sphinx: updateSphinx };
 
 /** Create one enemy at world (x,z). opts: { sleeping, element, awake, summoned } */
 export function spawnEnemy(g, type, x, z, opts = {}) {
@@ -79,7 +80,8 @@ function separate(g) {
       const push = (min - d) * 0.5;
       const nx = d2 > 1e-6 ? dx / d : Math.random() - 0.5, nz = d2 > 1e-6 ? dz / d : Math.random() - 0.5;
       // heavier things (the boss) barely move
-      const wa = a.isBoss ? 0.1 : b.isBoss ? 1.9 : 1;
+      const ha = a.isBoss || a.heavy, hb = b.isBoss || b.heavy;
+      const wa = ha && !hb ? 0.1 : hb && !ha ? 1.9 : 1;
       const wb = 2 - wa;
       a.kx -= nx * push * wa * 6; a.kz -= nz * push * wa * 6;
       b.kx += nx * push * wb * 6; b.kz += nz * push * wb * 6;
@@ -88,9 +90,10 @@ function separate(g) {
       const dx = a.x - p.x, dz = a.z - p.z, min = a.radius + PLAYER.radius;
       const d2 = dx * dx + dz * dz;
       if (d2 < min * min && d2 > 1e-6) {
-        const d = Math.sqrt(d2), push = (min - d) * (a.isBoss ? 0 : 8);
+        const heavy = a.isBoss || a.heavy;
+        const d = Math.sqrt(d2), push = (min - d) * (heavy ? 0 : 8);
         a.kx += (dx / d) * push; a.kz += (dz / d) * push;
-        if (a.isBoss) { p.kx -= (dx / d) * 6; p.kz -= (dz / d) * 6; }
+        if (heavy) { p.kx -= (dx / d) * 6; p.kz -= (dz / d) * 6; }
       }
     }
   }
@@ -106,6 +109,8 @@ export function drawEnemies(g, out, takeMat, anim) {
     anim.attack = e.attack;
     anim.hurt = e.hurtT;
     anim.state = e.state;
+    anim.bossPhase = e.bossPhase || 0;
+    anim.coil = e.coil || 0;
     const start = out.length;
     g.models.draw(e.model, mat4FromTRS(takeMat(), e.x, e.y, e.z, e.facing), anim, out);
     if (e.flash > 0) {

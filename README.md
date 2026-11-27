@@ -75,12 +75,22 @@ lives in `src/game/pharaohs.js`.
 ## Tomb creatures
 Besides mummies, bats, scarabs and elemental spirits, the tombs hold:
 
-- **Cobras.** They slither in, rear back with the hood spread before biting,
-  and spit venom from a few metres away. A venom hit slows you.
+- **Cobras.** They slither stretched out in a rippling S-curve and coil up
+  only to attack: they rear back with the hood spread before biting, and spit
+  venom from a few metres away. A venom hit slows you.
 - **Guardian statues** (from floor 2). Limestone temple hounds and sacred cats
   sit on low plinths and can't be harmed. Walk close (or hit one) and the stone
   cracks away. The hound crouches, then pounces. The cat weaves in, then
   pounces or rakes twice.
+
+## The Great Sphinx (floor 4)
+On floor 4 the stairs lie in a larger court guarded by the Great Sphinx, a
+sandstone lion with a pharaoh's head. It lies like a statue until you walk
+into the court. The stairs stay barred until it falls. Its attacks are all
+telegraphed: a forepaw rake on a marked circle, a crouch-and-pounce onto a
+marked spot that sends out a shockwave, and a fan of sand breath that slows.
+Below half health it roars and gets faster and fiercer. Like the pharaohs, it
+doesn't hurt you just by being close. The fight lives in `src/game/sphinx.js`.
 
 ## Dev panel
 Click or tap the top-left corner of the screen (over the first heart) and

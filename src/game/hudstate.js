@@ -3,6 +3,7 @@
 
 import { FLOORS } from './tuning.js';
 import { bossHud } from './boss.js';
+import { sphinxHud } from './sphinx.js';
 import { toCell } from './grid.js';
 import { blessingHud } from './blessings.js';
 import { cutsceneHud } from './cutscene.js';
@@ -62,7 +63,7 @@ export function createHudStateBuilder() {
       playerInfo.blessings = blessingHud(p);
     }
     state.cutscene = g.screen === 'cutscene' ? cutsceneHud(g) : null;
-    state.boss = g.screen === 'playing' || g.screen === 'paused' ? bossHud(g) : null;
+    state.boss = g.screen === 'playing' || g.screen === 'paused' ? bossHud(g) || sphinxHud(g) : null;
 
     // world-space floating text → CSS pixels via the last rendered camera
     labels.length = 0;

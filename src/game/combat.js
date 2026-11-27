@@ -64,6 +64,7 @@ function killPlayer(g) {
 /** Damage an enemy (or the Pharaoh). kx,kz is the knockback direction. */
 export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   if (e.dead || e.invuln > 0) return false;
+  if (e.state === 'dormant') return false; // sleeping bosses ignore stray arrows
   if (e.state === 'statue' || (e.hittable === false && e.state === 'wake' && e.model !== e.type)) { wakeEnemy(g, e); return false; } // stone: a hit only wakes it
   if (e.sleeping) wakeEnemy(g, e);
   e.hp -= amount;

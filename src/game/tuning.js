@@ -248,6 +248,20 @@ export const WEAPONS = {
 export const WEAPON_ORDER = ['khopesh', 'knuckles', 'daggers', 'hatchet'];
 
 // Gold: a full winning run is worth roughly 2,500 (before the pyramid bonus).
+// The Great Sphinx, guardian of floor 4's stairs (game/sphinx.js).
+export const SPHINX = {
+  hp: 1500,
+  radius: 1.05,
+  speed: [2.0, 2.6],          // phase 1, phase 2 (below half health)
+  wakeTime: 2.4,
+  cooldown: [1.7, 1.15],
+  swipe: { range: 3.0, windup: 0.6, radius: 1.5 },
+  pounce: { windup: 0.75, air: 0.55, radius: 1.7, maxDist: 7, ring: 4.5 },
+  breath: { windup: 0.75, count: [5, 7], spread: 0.2, speed: 7, slow: 1.2 },
+  deathTime: 2.8,
+  score: 2500,
+};
+
 export const GOLD = {
   // (a run holds ~100 treasure piles and ~4,000 gold if you take everything;
   //  a typical winning run collects about 2,500)
@@ -255,6 +269,7 @@ export const GOLD = {
   kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12, cobra: 5, dog: 9, cat: 7 },
   floorClear: 30,                    // × the floor number
   boss: 400,
+  sphinx: 120,
 };
 
 // Shop prices (one-run items are used up by the next run).

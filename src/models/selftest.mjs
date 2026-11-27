@@ -28,7 +28,7 @@ const renderer = {
 
 const models = createModels(renderer);
 const matFields = Object.keys(MATERIALS.sandstoneFloor); // color roughness metalness emissive pattern blend
-const names = ['player', 'mummy', 'bat', 'scarab', 'cobra', 'dog', 'dog_statue', 'cat', 'cat_statue', 'spirit_fire', 'spirit_water', 'spirit_sand', 'spirit_storm',
+const names = ['player', 'mummy', 'bat', 'scarab', 'cobra', 'sphinx', 'dog', 'dog_statue', 'cat', 'cat_statue', 'spirit_fire', 'spirit_water', 'spirit_sand', 'spirit_storm',
   'pharaoh', 'pharaoh_khufu', 'pharaoh_djoser', 'pharaoh_hatshepsut', 'pharaoh_akhenaten', 'pharaoh_tutankhamun', 'pharaoh_ramesses', 'key', 'door', 'arrow', 'jar', 'oil', 'treasure', 'orb', 'sarcophagus_lid', 'pot', 'heart'];
 
 for (const n of names) if (!models.has(n)) fail(`missing model ${n}`);

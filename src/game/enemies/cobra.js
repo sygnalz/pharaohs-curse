@@ -1,4 +1,5 @@
-// Cobra: slithers in low and fast. Up close it rears back with its hood
+// Cobra: slithers in low and fast, stretched out like a snake; it only
+// coils up when it is about to attack. Up close it rears back with its hood
 // spread (the telegraph) and strikes forward; from a few metres away it
 // rears and spits a glob of venom that slows whoever it hits.
 
@@ -11,9 +12,10 @@ import { spawnShot } from '../projectiles.js';
 import { makeEnemy, sense, checkWake, steerTo, slowDown, moveEnemy, faceVelocity, facePlayer, setState, tickTimers, updateLost, returnHome } from './common.js';
 
 const S = ENEMY.cobra;
+const COILED = new Set(['rear', 'strike', 'spitWind', 'spit', 'recover']);
 
 export function createCobra(g, x, z) {
-  return makeEnemy(g, 'cobra', x, z, S, { spitCd: 1 + g.rng.next() * 2, hissed: false });
+  return makeEnemy(g, 'cobra', x, z, S, { spitCd: 1 + g.rng.next() * 2, hissed: false, coil: 1 });
 }
 
 export function updateCobra(g, e, dt) {
@@ -21,6 +23,9 @@ export function updateCobra(g, e, dt) {
   sense(g, e, dt);
   e.spitCd -= dt;
   const p = g.player;
+  // body shape for the model: coiled to attack (and while resting), stretched out to slither
+  const want = COILED.has(e.state) || (e.state === 'idle' && !e.returning) ? 1 : 0;
+  e.coil += (want - e.coil) * Math.min(1, dt * (want > e.coil ? 7 : 3.5));
 
   switch (e.state) {
     case 'idle':
@@ -34,7 +39,15 @@ export function updateCobra(g, e, dt) {
     case 'chase':
       if (p.dead) { slowDown(e, dt); break; }
       if (updateLost(g, e, dt)) { setState(e, 'return'); break; }
-      if (e.dist > S.strikeRange * 0.8) steerTo(g, e, p.x, p.z, S.speed, dt, 6);
+      if (e.dist > S.strikeRange * 0.8) {
+        // a sinuous approach: the heading swings gently side to side
+        let tx = p.x, tz = p.z;
+        if (e.dist > 2.2 && e.los) {
+          const a = Math.atan2(p.x - e.x, p.z - e.z), w = Math.sin(e.animT * 3.2) * 0.9;
+          tx += Math.cos(a) * w; tz -= Math.sin(a) * w;
+        }
+        steerTo(g, e, tx, tz, S.speed, dt, 6);
+      }
       else slowDown(e, dt, 8);
       if (e.dist < 3) facePlayer(g, e, dt, 6); else faceVelocity(e, dt, 6);
       if (e.cooldown <= 0 && e.los) {
