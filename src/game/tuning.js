@@ -245,7 +245,17 @@ export const WEAPONS = {
     throw: { damage: 45, speed: 15, range: 9, returnSpeed: 17, radius: 0.55, knockback: 6, maxTime: 4 },
   },
 };
+// Dev only: never in the shop, equipped from the dev panel.
+WEAPONS.staff = {
+  name: "Pharaoh's Staff", price: 0, model: 'player_staff', dev: true,
+  desc: 'Dev only. 500 damage per hit. Right-click / R: a golden ritual circle fires a beam of light that slays everything inside.',
+  damage: [500, 500, 500], range: [2.4, 2.4, 2.7], arc: [2.6, 2.6, 3.2],
+  duration: [0.32, 0.32, 0.44], hitAt: [0.35, 0.35, 0.45], knockback: [8, 8, 14], lunge: [3, 3, 4.5],
+  // ritual: circle forms (form s), beam burns (beam s) killing all within radius, then fades
+  ritual: { radius: 3.2, form: 0.8, beam: 2.6, fade: 0.5, cooldown: 0.8 },
+};
 export const WEAPON_ORDER = ['khopesh', 'knuckles', 'daggers', 'hatchet'];
+export const DEV_WEAPONS = ['staff'];
 
 // Gold: a full winning run is worth roughly 2,500 (before the pyramid bonus).
 // The Great Sphinx, guardian of floor 4's stairs (game/sphinx.js).

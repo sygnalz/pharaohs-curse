@@ -304,7 +304,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     g.fx.hurt = Math.max(0, g.fx.hurt - dt * 1.8);
     g.fx.flash = Math.max(0, g.fx.flash - dt * 1.5);
     if (g.dying <= 0) g.fx.desat = Math.max(0, g.fx.desat - dt);
-    input.setThrowVisible?.(!!(g.player && g.screen !== 'title' && g.player.weapon === 'hatchet'));
+    input.setThrowVisible?.(!!(g.player && g.screen !== 'title' && (WEAPONS[g.player.weapon]?.throw || WEAPONS[g.player.weapon]?.ritual)));
     if (g.player && g.screen !== 'title') audio?.setListener?.(g.player.x, g.player.z);
     else audio?.setListener?.(g.camera.x, g.camera.z);
   }
@@ -344,7 +344,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
       if (!WEAPONS[id] || !g.save) return false;
       if (!g.save.owned.includes(id)) g.save.owned.push(id);
       g.save.equipped = id;
-      if (g.player) { g.player.weapon = id; g.player.hatchet = null; }
+      if (g.player) { g.player.weapon = id; g.player.hatchet = null; g.player.ritual = null; }
       persist(g);
       return true;
     },

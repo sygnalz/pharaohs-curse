@@ -403,6 +403,23 @@ export function createAudio() {
       return 2.2;
     },
 
+    // Pharaoh's Staff: a rising golden chord as the circle is drawn
+    ritual: (o, t, p) => {
+      [57, 61, 64, 69, 73].forEach((m, i) => fm(o, t + i * 0.12, { freq: mtof(m + 12) * p, ratio: 3, index: 0.6, a: 0.05, d: 1.2, gain: 0.09 }));
+      tone(o, t, { freq: mtof(45) * p, freqEnd: mtof(57) * p, a: 0.3, d: 0.9, gain: 0.18 });
+      noiseBurst(o, t, { type: 'highpass', freq: 5000, a: 0.6, d: 0.4, gain: 0.06 });
+      return 1.4;
+    },
+
+    // ...and the pillar of light: a deep boom, a roaring rush and a bright choir
+    holyBeam: (o, t, p) => {
+      tone(o, t, { freq: 90 * p, freqEnd: 40 * p, a: 0.005, d: 0.9, gain: 0.5 });
+      noiseBurst(o, t, { type: 'lowpass', freq: 400 * p, freqEnd: 3000 * p, q: 1.2, a: 0.05, hold: 1.2, d: 1.2, gain: 0.35 });
+      noiseBurst(o, t, { type: 'highpass', freq: 6000, a: 0.1, hold: 1.4, d: 1, gain: 0.08 });
+      [69, 73, 76, 81, 85].forEach((m, i) => fm(o, t + 0.05 + i * 0.03, { freq: mtof(m) * p, ratio: 2, index: 0.4, a: 0.15, d: 2.5, gain: 0.07 }));
+      return 2.8;
+    },
+
     stairs: (o, t, p) => {
       for (let i = 0; i < 4; i++) SOUNDS.step(o, t + i * 0.14, p * (1 + i * 0.05));
       noiseBurst(o, t, { freq: 200, freqEnd: 2000, q: 1, a: 0.6, d: 0.6, gain: 0.25 });
@@ -717,6 +734,7 @@ export function createAudio() {
     bossRoar: [1, 0.7, 0.03], bossSummon: [0.9, 0.7, 0], heal: [0.8, 0.5, 0], oilRefill: [0.7, 0.35, 0.05],
     hiss: [0.6, 0.35, 0.1], bark: [0.8, 0.45, 0.08], yowl: [0.7, 0.4, 0.08], stoneCrack: [0.85, 0.5, 0.08],
     torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0], oar: [0.6, 0.45, 0.1],
+    ritual: [0.9, 0.7, 0], holyBeam: [1, 0.75, 0],
   };
 
   // ================= voices =================

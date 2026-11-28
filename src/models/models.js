@@ -28,6 +28,7 @@ import { buildPlayer, buildHatchet } from './explorer.js';
 import { buildMummy, buildPharaoh, buildSarcophagusLid } from './undead.js';
 import { buildBat, buildScarab } from './critters.js';
 import { buildCobra, buildGuardian, buildSphinx } from './beasts.js';
+import { buildRitualCircle, buildRitualBeam } from './ritual.js';
 import { buildSpiritFire, buildSpiritWater, buildSpiritSand, buildSpiritStorm, buildOrb } from './spirits.js';
 import { buildKey, buildDoor, buildArrow, buildJar, buildOil, buildTreasure, buildPot, buildHeart } from './items.js';
 import { MAT } from './mats.js';
@@ -39,6 +40,9 @@ const BUILDERS = {
   player_knuckles: () => buildPlayer('knuckles'),
   player_daggers: () => buildPlayer('daggers'),
   player_hatchet: () => buildPlayer('hatchet'),
+  player_staff: () => buildPlayer('staff'),
+  ritualCircle: buildRitualCircle,
+  ritualBeam: buildRitualBeam,
   hatchet: buildHatchet,
   mummy: buildMummy,
   bat: buildBat,

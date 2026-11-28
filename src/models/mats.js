@@ -49,6 +49,10 @@ export const MAT = {
   sphinxGlow: make({ roughness: 1, emissive: [3.2, 2.0, 0.6], blend: 'add', pulse: 0.4 }),
   sphinxEye: make({ roughness: 1, emissive: [4.5, 2.6, 0.6] }),
   venomAdd: make({ roughness: 1, emissive: [0.9, 3.2, 0.3], blend: 'add', pulse: 0.5 }),
+  // Pharaoh's Staff: the glowing sun disc atop it, and the ritual's circle and beam.
+  staffGem: make({ roughness: 1, emissive: [4.0, 3.0, 1.2] }),
+  ritualGold: make({ roughness: 1, emissive: [1.5, 1.0, 0.32], blend: 'add', pulse: 0.3 }),
+  ritualLight: make({ roughness: 1, emissive: [1.5, 1.35, 1.0], blend: 'add', pulse: 0.5 }),
   heartHalo: make({ roughness: 1, emissive: [2.8, 0.7, 0.35], blend: 'add', pulse: 0.5 }),
 };
 

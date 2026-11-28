@@ -15,6 +15,7 @@ import { drawBlessings, blessingLights } from './blessings.js';
 import { drawMovingWalls } from './movingwalls.js';
 import { COLORS } from './particles.js';
 import { drawCutscene, inPlace } from './cutscene.js';
+import { drawRitual, ritualLights } from './ritual.js';
 
 const IDENTITY = mat4();
 
@@ -99,6 +100,7 @@ export function createFrameBuilder() {
       if (g.player && g.screen !== 'title') {
         drawPlayer(g, mat4FromTRS(takeMat(), g.player.x, g.player.y, g.player.z, g.player.facing), anim, draws);
         drawHatchet(g, draws, takeMat, anim);
+        drawRitual(g, draws, takeMat, anim);
       }
       buildLights(g, theme);
     }
@@ -159,6 +161,7 @@ export function createFrameBuilder() {
     pickupLights(g, pushLight);
     blessingLights(g, pushLight);
     bossLights(g, pushLight);
+    if (p && g.screen !== 'title') ritualLights(g, pushLight);
   }
 
   return { build };

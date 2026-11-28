@@ -4,6 +4,7 @@
 import { moveCircle, isSolid } from '../world/collision.js';
 import { clamp, dampAngle, angleDiff, damp, mat4FromTRS } from '../core/math.js';
 import { PLAYER, COMBO, DASH, TORCH, SPRINT, WEAPONS } from './tuning.js';
+import { tryRitual, updateRitual, castPose } from './ritual.js';
 import { blessMods } from './blessings.js';
 import { screenToWorld } from './camera.js';
 import { hurtPlayer, damageEnemy, forEachTarget, noise } from './combat.js';
@@ -28,6 +29,7 @@ export function createPlayer(x, z) {
     stamina: SPRINT.max, maxStamina: SPRINT.max, sprinting: false, exhausted: false, staminaDelay: 0,
     bless: {},             // blessing kind -> stacks (see blessings.js)
     weapon: 'khopesh',     // key into WEAPONS
+    ritual: null, ritualCd: 0, // Pharaoh's Staff ritual in progress (ritual.js)
     hatchet: null,         // the thrown hatchet while it's in the air
     rebirth: 0,            // Ankh of Rebirth charges
     dead: false,
@@ -43,7 +45,7 @@ export function placePlayer(p, x, z) {
   p.hasKey = false;
   p.atk.step = -1; p.dashT = 0; p.slowT = 0; p.invuln = 1;
   p.stamina = p.maxStamina; p.exhausted = false; p.sprinting = false;
-  p.hatchet = null;
+  p.hatchet = null; p.ritual = null; p.ritualCd = 0;
 }
 
 /** The equipped weapon's stats. */
@@ -68,7 +70,7 @@ export function updatePlayer(g, dt) {
   if (input.dash && p.dashCd <= 0) startDash(g, p, w, mlen);
   if (input.attack && p.dashT <= 0) requestAttack(g, p, w, mlen);
   if (input.use) tryHeal(g, p);
-  if (input.throw && p.dashT <= 0) tryThrow(g, p, w, mlen);
+  if (input.throw && p.dashT <= 0) { if (weaponOf(p).ritual) tryRitual(g, p); else tryThrow(g, p, w, mlen); }
 
   // ----- movement -----
   if (p.dashT > 0) {
@@ -89,6 +91,7 @@ export function updatePlayer(g, dt) {
   }
   updateAttack(g, p, dt * mods.attackSpeed);
   updateHatchet(g, p, dt);
+  updateRitual(g, p, dt);
 
   // knockback decays separately so it doesn't fight the stick
   const kd = Math.exp(-10 * dt);
@@ -426,6 +429,8 @@ export function drawPlayer(g, mat, anim, out) {
   anim.attack = a.step >= 0 ? Math.min(1, a.t / a.dur) : 0;
   anim.hurt = p.hurtT;
   anim.state = p.dead ? 'dead' : p.dashT > 0 ? 'dash' : a.step >= 0 ? `attack${a.step + 1}` : p.moveAmt > 0.1 ? 'run' : 'idle';
+  const cast = castPose(p);
+  if (cast >= 0 && !p.dead && a.step < 0 && p.dashT <= 0) { anim.state = 'cast'; anim.attack = cast; }
   anim.unarmed = !!p.hatchet; // the hatchet is in the air
   const start = out.length;
   const model = weaponOf(p).model;

@@ -5,7 +5,7 @@
 // This is a convenience for testing, not security: the code lives in the
 // page and anyone reading the source can find it.
 
-import { WEAPONS, WEAPON_ORDER, FLOORS } from '../game/tuning.js';
+import { WEAPONS, WEAPON_ORDER, DEV_WEAPONS, FLOORS } from '../game/tuning.js';
 
 const CODE = '5115';
 const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
@@ -198,7 +198,7 @@ export function createDevPanel(game, root = document.body) {
     // weapons
     const wpn = section(body, 'Weapons (give + equip)');
     const wr = row(wpn);
-    for (const id of WEAPON_ORDER) {
+    for (const id of [...WEAPON_ORDER, ...DEV_WEAPONS]) {
       const b = btn(WEAPONS[id].name, () => { dev.giveWeapon(id); say(`${WEAPONS[id].name} equipped.`); });
       wr.append(b);
       refreshers.push((i) => b.classList.toggle('dv-on', i.weapon === id));

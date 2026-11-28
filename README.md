@@ -99,6 +99,12 @@ gold, give and equip weapons, jump to any floor or pyramid, spawn any enemy
 or any pharaoh, and toggle god mode. The code is in the page source, so it's
 a testing convenience, not a lock.
 
+The panel also has a dev-only weapon, **Pharaoh's Staff**, that is never sold
+in the shop. It deals 500 damage per hit. Right-click (or R / the throw button)
+draws a golden ritual circle on the floor around you, which then fires a
+pulsating white-gold beam upward that instantly kills every enemy inside it,
+bosses included.
+
 ## Cutscenes
 Taking the stairs plays a short scene of the explorer climbing a torch-lit
 stairwell to the next floor. Continuing to another pyramid plays a scene of

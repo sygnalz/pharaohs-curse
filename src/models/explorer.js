@@ -149,6 +149,25 @@ export function buildPlayer(weapon = 'khopesh') {
     const hd = sword.g('bronze');
     hd.box(hx - 0.06, HAND_Y, hz + 0.36, 0.14, 0.05, 0.1, W);
     hd.box(hx - 0.15, HAND_Y, hz + 0.36, 0.06, 0.04, 0.2, [1.15, 1.05, 0.9]);
+  } else if (weapon === 'staff') {
+    // Pharaoh's Staff: a long gold rod banded with lapis, a winged sun disc
+    // at the head and a forked foot, held forward like the other weapons.
+    const gd = sword.g('gold');
+    tube(gd, [hx, HAND_Y, hz - 0.42], [hx, HAND_Y, hz + 0.78], 0.026, 0.03, W, 8);
+    for (const z of [-0.3, -0.05, 0.2, 0.45, 0.66]) tube(sword.g('lapis'), [hx, HAND_Y, hz + z], [hx, HAND_Y, hz + z + 0.04], 0.034, 0.034, W, 8);
+    for (const s of [1, -1]) beam(gd, [hx, HAND_Y, hz - 0.42], [hx + 0.06 * s, HAND_Y, hz - 0.52], 0.03, 0.03, W); // forked foot
+    // head: a gold ring holding the glowing disc, wings swept back to either side
+    tube(gd, [hx, HAND_Y, hz + 0.78], [hx, HAND_Y, hz + 0.84], 0.05, 0.045, W, 8);
+    const ringN = 12;
+    for (let i = 0; i < ringN; i++) {
+      const a0 = (i / ringN) * Math.PI * 2, a1 = ((i + 1) / ringN) * Math.PI * 2;
+      beam(gd, [hx + Math.sin(a0) * 0.1, HAND_Y + Math.cos(a0) * 0.1, hz + 0.95], [hx + Math.sin(a1) * 0.1, HAND_Y + Math.cos(a1) * 0.1, hz + 0.95], 0.03, 0.03, W, [0, 0, 1]);
+    }
+    ellipsoid(sword.g('staffGem'), [hx, HAND_Y, hz + 0.95], [0.075, 0.075, 0.04], W, null, 5, 8);
+    for (const s of [1, -1]) {
+      for (let f = 0; f < 3; f++) beam(gd, [hx + 0.09 * s, HAND_Y + 0.02 - f * 0.03, hz + 0.9], [hx + (0.24 - f * 0.04) * s, HAND_Y + 0.07 - f * 0.05, hz + 0.84 - f * 0.03], 0.035, 0.012, W, [0, 0, 1]);
+    }
+    tube(gd, [hx, HAND_Y + 0.1, hz + 0.95], [hx, HAND_Y + 0.16, hz + 0.95], 0.02, 0.012, W, 6); // uraeus finial
   } else {
     // Khopesh: blade pointing forward and hooking outward.
     beam(sword.g('leather'), [hx, HAND_Y, hz - 0.08], [hx, HAND_Y, hz + 0.1], 0.045, 0.05, W);
@@ -218,6 +237,13 @@ export function buildPlayer(weapon = 'khopesh') {
         rootY -= 0.04 * st[0] * (1 - st[1]);
       }
       armLx += 0.3 * w;
+    }
+
+    // Staff ritual: the staff is thrust up over the head while the circle forms
+    if (A.state === 'cast') {
+      const k = easeInOut(Math.min(1, A.attack * 2.5));
+      armRx = armRx * (1 - k) - 2.9 * k; armRy *= 1 - k; swordRx = swordRx * (1 - k) - 1.4 * k;
+      armLx += 0.4 * k; torsoRx -= 0.12 * k;
     }
 
     // Hurt recoil: lean back, arms fling out.
