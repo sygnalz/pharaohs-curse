@@ -31,8 +31,8 @@ function materialsFor(floor) {
   if (materialCache.has(key)) return materialCache.get(key);
   const t = floor.theme;
   const m = {
-    floor: { ...MATERIALS.sandstoneFloor, color: t.floor.slice(), style: t.style || 0 },
-    wall: { ...MATERIALS.sandstoneWall, color: t.wall.slice(), style: t.style || 0 },
+    floor: { ...MATERIALS.sandstoneFloor, color: t.floor.slice() },
+    wall: { ...MATERIALS.sandstoneWall, color: t.wall.slice() },
     cap: MATERIALS.darkStone,
     basalt: MATERIALS.basalt,
     gold: MATERIALS.gold,
@@ -49,7 +49,6 @@ function materialsFor(floor) {
     // Shimmering hieroglyph panels: gold glow nudged toward the floor's accent colour.
     glyph: {
       ...MATERIALS.glyphWall,
-      style: t.style || 0,
       color: t.wall.map((c) => c * 1.08),
       emissive: MATERIALS.glyphWall.emissive.map((e, i) => e * 0.65 + t.accent[i] * 1.0),
     },

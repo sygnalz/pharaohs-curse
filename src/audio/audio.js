@@ -403,6 +403,56 @@ export function createAudio() {
       return 2.2;
     },
 
+    // ----- the floor creatures -----
+    // Scorpion: dry chitin clicks
+    clack: (o, t, p) => {
+      for (let i = 0; i < 4; i++) noiseBurst(o, t + i * 0.055, { freq: rand(2600, 3400) * p, q: 6, a: 0.002, d: 0.035, gain: 0.3 });
+      return 0.3;
+    },
+    // Embalmer priest: a low murmured chant
+    chant: (o, t, p) => {
+      formantVoice(o, t, { freq: 98 * p, freqEnd: 92 * p, a: 0.15, d: 1.1, gain: 0.2, f1: 450, f1End: 650, f2: 950, vibrato: 3 });
+      formantVoice(o, t + 0.5, { freq: 110 * p, freqEnd: 98 * p, a: 0.1, d: 0.8, gain: 0.14, f1: 650, f1End: 420, f2: 1100, vibrato: 3 });
+      return 1.4;
+    },
+    // Natron flask shattering
+    glass: (o, t, p) => {
+      noiseBurst(o, t, { type: 'highpass', freq: 4500 * p, a: 0.002, d: 0.25, gain: 0.28 });
+      for (let i = 0; i < 4; i++) tone(o, t + i * 0.03, { type: 'triangle', freq: rand(2400, 4200) * p, a: 0.002, d: 0.15, gain: 0.05 });
+      noiseBurst(o, t, { type: 'lowpass', freq: 700 * p, a: 0.01, d: 0.35, gain: 0.2 });
+      return 0.5;
+    },
+    // Locust swarm: a wavering drone of wings
+    buzz: (o, t, p) => {
+      for (const f of [210, 236, 263]) tone(o, t, { type: 'sawtooth', freq: f * p * rand(0.97, 1.03), a: 0.2, hold: 0.4, d: 0.5, gain: 0.025 });
+      noiseBurst(o, t, { freq: 1800 * p, q: 3, a: 0.2, hold: 0.4, d: 0.5, gain: 0.1 });
+      return 1.1;
+    },
+    // Crocodile: a deep rumbling bellow...
+    bellow: (o, t, p) => {
+      tone(o, t, { type: 'sawtooth', freq: 48 * p, freqEnd: 40 * p, a: 0.1, hold: 0.4, d: 0.5, gain: 0.18 });
+      noiseBurst(o, t, { type: 'lowpass', freq: 220 * p, q: 4, a: 0.1, hold: 0.4, d: 0.5, gain: 0.3, brown: true });
+      return 1.1;
+    },
+    // ...and its jaws slamming shut
+    snap: (o, t, p) => {
+      noiseBurst(o, t, { type: 'lowpass', freq: 1200 * p, a: 0.002, d: 0.09, gain: 0.5 });
+      tone(o, t, { freq: 160 * p, freqEnd: 70 * p, a: 0.002, d: 0.12, gain: 0.35 });
+      return 0.25;
+    },
+    // Bennu: a high, ringing heron cry
+    cry: (o, t, p) => {
+      formantVoice(o, t, { freq: 720 * p, freqEnd: 480 * p, a: 0.02, d: 0.45, gain: 0.2, f1: 1400, f1End: 900, f2: 2800, vibrato: 9 });
+      fm(o, t, { freq: 1440 * p, ratio: 1.5, index: 1.5, a: 0.01, d: 0.4, gain: 0.05 });
+      return 0.6;
+    },
+    // Anubis: a breathy whisper as he sinks into (or rises from) the shadows
+    whisper: (o, t, p) => {
+      noiseBurst(o, t, { freq: 900 * p, freqEnd: 2400 * p, q: 4, a: 0.15, d: 0.5, gain: 0.22 });
+      noiseBurst(o, t, { type: 'lowpass', freq: 160 * p, a: 0.1, d: 0.6, gain: 0.25, brown: true });
+      return 0.8;
+    },
+
     // Torch going out: a wet hiss and a soft gutter
     torchOut: (o, t, p) => {
       noiseBurst(o, t, { type: 'highpass', freq: 2500 * p, freqEnd: 900 * p, a: 0.01, d: 0.55, gain: 0.3 });
@@ -742,6 +792,8 @@ export function createAudio() {
     hiss: [0.6, 0.35, 0.1], bark: [0.8, 0.45, 0.08], yowl: [0.7, 0.4, 0.08], stoneCrack: [0.85, 0.5, 0.08],
     torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0], oar: [0.6, 0.45, 0.1],
     ritual: [0.9, 0.7, 0], holyBeam: [1, 0.75, 0], torchOut: [0.8, 0.4, 0.05],
+    clack: [0.6, 0.25, 0.1], chant: [0.6, 0.6, 0.05], glass: [0.7, 0.35, 0.1], buzz: [0.45, 0.3, 0.1], bellow: [0.85, 0.5, 0.05],
+    snap: [0.8, 0.3, 0.06], cry: [0.6, 0.55, 0.08], whisper: [0.7, 0.6, 0.05],
   };
 
   // ================= voices =================

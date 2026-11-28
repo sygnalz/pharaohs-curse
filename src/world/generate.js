@@ -1056,6 +1056,22 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
       mark(c[0], c[1]);
     }
   }
+  // One creature unique to each floor: scorpions in the galleries, embalmer
+  // priests, locust swarms in the roosts, crocodiles by the Nile chamber,
+  // Bennu firebirds in the sanctum, golden ushabtis, Anubis sentinels in the tomb.
+  const FLOOR_BEAST = [['scorpion', 3], ['priest', 3], ['locusts', 4], ['croc', 3], ['bennu', 4], ['ushabti', 3], ['anubis', 4]][Math.min(f, 6)];
+  {
+    const [type, n] = FLOOR_BEAST;
+    const nBeasts = scaled(n);
+    for (let i = 0; i < nBeasts; i++) {
+      // the big walkers keep to the rooms; the swarms and flyers go anywhere
+      const roomy = type !== 'locusts' && type !== 'bennu';
+      const c = (roomy && pickCell((x, z) => spawnOk(x, z) && inRoom(x, z) && roomAt(x, z).kind !== 'start')) || pickCell(spawnOk);
+      if (!c) break;
+      spawns.push({ type, gx: c[0], gz: c[1], element: null, sleeping: false });
+      mark(c[0], c[1]);
+    }
+  }
 
   // --- 8. Traps -------------------------------------------------------------
   const shooterUsed = new Set();

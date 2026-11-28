@@ -114,6 +114,13 @@ export function updateProjectiles(g, dt) {
     const blink = 0.55 + 0.45 * Math.sin(s.t * (10 + k * 30));
     g.particles.ring(s.x, 0.08, s.z, s.radius * (1.25 - 0.25 * k), 18, 0.1, s.kind === 'slam' ? COLORS.warn : s.color, blink, s.t * 2);
     g.particles.ring(s.x, 0.08, s.z, s.radius * k, 10, 0.07, s.color, 0.6 * k, -s.t * 3);
+    if (s.from) {
+      // a thrown flask arcing toward the mark
+      const x = s.from.x + (s.x - s.from.x) * k, z = s.from.z + (s.z - s.from.z) * k;
+      const y = s.from.y * (1 - k) + 0.15 + Math.sin(k * Math.PI) * 2.2;
+      g.particles.instant(x, y, z, 0.16, 0.7, 0.62, 0.45, 1);
+      if (Math.random() < 0.6) g.particles.spawn(x, y, z, 0, 0, 0, 0.3, 0.08, 0.02, ...s.color, 0.8, 0, 1);
+    }
     if (s.t >= s.delay) {
       s.dead = true;
       resolveStrike(g, s);
@@ -124,7 +131,20 @@ export function updateProjectiles(g, dt) {
 
 function resolveStrike(g, s) {
   const p = g.player;
-  if (Math.hypot(p.x - s.x, p.z - s.z) < s.radius + PLAYER.radius * 0.5) hurtPlayer(g, s.damage, { x: s.x, z: s.z });
+  if (Math.hypot(p.x - s.x, p.z - s.z) < s.radius + PLAYER.radius * 0.5 && hurtPlayer(g, s.damage, { x: s.x, z: s.z }) && s.slow) p.slowT = Math.max(p.slowT || 0, s.slow);
+  if (s.kind === 'natron') {
+    // the flask shatters in a cloud of embalming salt
+    g.particles.burst(s.x, 0.3, s.z, 22, 3.5, 0.8, 0.2, s.color, { a: 0.7, up: 0.7, drag: 3, sizeEnd: 0.35 });
+    g.particles.burst(s.x, 0.3, s.z, 10, 4, 0.4, 0.05, COLORS.bandage, { up: 1, gravity: 8 });
+    sfx(g, 'glass', s.x, s.z);
+    return;
+  }
+  if (s.kind === 'fire') {
+    g.particles.burst(s.x, 0.2, s.z, 9, 1.5, 0.6, 0.18, COLORS.fire, { up: 1.6, drag: 2, sizeEnd: 0.05 });
+    lightFlash(g, s.x, 0.6, s.z, [1.2, 0.5, 0.15], 2, 3.5, 0.3);
+    if (Math.random() < 0.35) sfx(g, 'spiritFire', s.x, s.z, 0.35);
+    return;
+  }
   if (s.kind === 'lightning') {
     // a vertical column of sparks reads as a bolt from above
     for (let y = 0; y < 6; y += 0.25) {

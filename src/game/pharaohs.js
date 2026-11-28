@@ -98,7 +98,6 @@ export function pyramidTheme(pyramid, floorIndex) {
   const dim = Math.min(1.05, lum(base.wall) / lum(THEMES[0].wall));
   const tomb = i === THEMES.length - 1;
   t = {
-    style: base.style,
     name: ph.floors[i],
     wall: mix(base.wall, P.wall.map((c) => c * dim), 0.75),
     floor: mix(base.floor, P.floor.map((c) => c * dim), 0.75),

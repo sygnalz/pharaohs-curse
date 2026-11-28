@@ -53,8 +53,6 @@ export const MAT = {
   staffGem: make({ roughness: 1, emissive: [4.0, 3.0, 1.2] }),
   ritualGold: make({ roughness: 1, emissive: [1.5, 1.0, 0.32], blend: 'add', pulse: 0.3 }),
   ritualLight: make({ roughness: 1, emissive: [1.5, 1.35, 1.0], blend: 'add', pulse: 0.5 }),
-  // Floor 1 sunbeams: pale daylight, additive.
-  sunShaft: make({ roughness: 1, emissive: [1.5, 1.35, 1.05], blend: 'add', pulse: 0.12 }),
   heartHalo: make({ roughness: 1, emissive: [2.8, 0.7, 0.35], blend: 'add', pulse: 0.5 }),
 };
 

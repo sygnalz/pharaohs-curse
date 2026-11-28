@@ -2,7 +2,6 @@
 // score, and the "noise" that wakes nearby enemies.
 
 import { PLAYER, GOLD, SHOP } from './tuning.js';
-import { twistMods, onEnemyKilled } from './floortwist.js';
 import { COLORS, ELEMENT_COLOR } from './particles.js';
 import { shake, sfx, addScore, addGold, message, flash, lightFlash } from './state.js';
 
@@ -68,6 +67,7 @@ export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   if (e.state === 'dormant') return false; // sleeping bosses ignore stray arrows
   if (e.state === 'statue' || (e.hittable === false && e.state === 'wake' && e.model !== e.type)) { wakeEnemy(g, e); return false; } // stone: a hit only wakes it
   if (e.sleeping) wakeEnemy(g, e);
+  if (e.armor) { amount *= 1 - e.armor; g.particles.burst(e.x, e.y + e.height * 0.6, e.z, 5, 3, 0.25, 0.05, COLORS.gold, { up: 0.5, gravity: 6 }); } // gilded: blows glance off
   e.hp -= amount;
   e.flash = 1;
   e.hurtT = 1;
@@ -82,6 +82,12 @@ export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   return true;
 }
 
+// death puffs for the floor creatures
+const PUFF = {
+  scorpion: [COLORS.chitin, COLORS.sand], priest: [COLORS.bandage, COLORS.natron], locusts: [COLORS.locust, COLORS.dust],
+  croc: [COLORS.scale, COLORS.water], bennu: [COLORS.fire, COLORS.ember], ushabti: [COLORS.gold, COLORS.dust], anubis: [COLORS.shadow, COLORS.gold],
+};
+
 export function killEnemy(g, e) {
   if (e.dead) return;
   e.dead = true;
@@ -92,12 +98,12 @@ export function killEnemy(g, e) {
       : e.type === 'scarab' ? [COLORS.scarab, COLORS.sand]
         : e.type === 'cobra' ? [COLORS.venom, COLORS.sand]
           : e.type === 'dog' || e.type === 'cat' ? [COLORS.dust, COLORS.stone]
+          : PUFF[e.type] ? PUFF[e.type]
         : [ELEMENT_COLOR[e.element] || COLORS.spark, COLORS.dust];
   const y = e.y + e.height * 0.5;
   g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });
   g.particles.burst(e.x, y, e.z, 10, 3.5, 0.6, 0.12, puff[1], { a: 0.9, drag: 2, gravity: 2 });
   sfx(g, 'enemyDie', e.x, e.z);
-  onEnemyKilled(g, e);
   if (!e.summoned && GOLD.kill[e.type]) addGold(g, GOLD.kill[e.type]);
   if (e.score && !e.summoned) addScore(g, e.score, e.x, e.z);
   else if (e.score) addScore(g, Math.round(e.score * 0.25), e.x, e.z);
@@ -111,7 +117,6 @@ export function wakeEnemy(g, e) {
 
 /** Loud actions (swings, traps, explosions) wake enemies within `radius`. */
 export function noise(g, x, z, radius) {
-  radius *= twistMods(g).noise; // the echoing caves carry sound further
   const r2 = radius * radius;
   for (const e of g.enemies) {
     if (e.dead || e.awake || e.isBoss) continue;

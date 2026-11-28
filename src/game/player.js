@@ -5,7 +5,6 @@ import { moveCircle, isSolid } from '../world/collision.js';
 import { clamp, dampAngle, angleDiff, damp, mat4FromTRS } from '../core/math.js';
 import { PLAYER, COMBO, DASH, TORCH, SPRINT, WEAPONS } from './tuning.js';
 import { tryRitual, updateRitual, castPose } from './ritual.js';
-import { twistMods, inSunbeam, TWIST } from './floortwist.js';
 import { blessMods } from './blessings.js';
 import { screenToWorld } from './camera.js';
 import { hurtPlayer, damageEnemy, forEachTarget, noise } from './combat.js';
@@ -128,7 +127,7 @@ function updateSprint(g, p, input, mlen, mods, dt) {
   const want = !!input.sprintHeld && mlen > 0.1 && p.atk.step < 0;
   p.sprinting = want && !p.exhausted && p.stamina > 0;
   if (p.sprinting) {
-    p.stamina = Math.max(0, p.stamina - SPRINT.drain * twistMods(g).sprintDrain * dt);
+    p.stamina = Math.max(0, p.stamina - SPRINT.drain * dt);
     p.staminaDelay = SPRINT.regenDelay;
     if (p.stamina <= 0) {
       p.exhausted = true;
@@ -347,7 +346,7 @@ function updateOil(g, p, dt) {
   if (br) {
     if (p.oil < p.maxOil - 0.5) {
       if (!p.refilling) { sfx(g, 'oilRefill', p.x, p.z); p.refilling = true; }
-      p.oil = Math.min(p.maxOil, p.oil + TORCH.refillRate * twistMods(g).refill * dt);
+      p.oil = Math.min(p.maxOil, p.oil + TORCH.refillRate * dt);
       if (Math.random() < 0.5) {
         // flame wisps drawn from the brazier into the torch
         const t = Math.random();
@@ -356,13 +355,9 @@ function updateOil(g, p, dt) {
       }
     } else p.refilling = false;
     p.oil -= TORCH.burn * TORCH.nearBurn * dt;
-  } else if (inSunbeam(g, p.x, p.z)) {
-    // floor 1: daylight rests the torch and slowly tops it up
-    p.refilling = false;
-    p.oil = Math.min(p.maxOil, p.oil + TWIST.beamRefill * dt);
   } else {
     p.refilling = false;
-    p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * twistMods(g).burn * dt);
+    p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * dt);
   }
   p.oil = clamp(p.oil, 0, p.maxOil);
 

@@ -91,6 +91,15 @@ export const ENEMY = {
   dog: { hp: 110, speed: 4.4, radius: 0.4, damage: 1, wakeRange: 2.8, wakeTime: 1.4, pounceRange: 2.6, windup: 0.42, lungeSpeed: 9, lungeTime: 0.28, reach: 0.6, cooldown: 1.5, recover: 0.45, score: 120 },
   cat: { hp: 55, speed: 5.2, radius: 0.28, damage: 0.5, wakeRange: 2.6, wakeTime: 1.1, pounceRange: 2.0, windup: 0.22, lungeSpeed: 8, lungeTime: 0.2, reach: 0.45, cooldown: 1.0, recover: 0.3, score: 90 },
   spirit: { hp: 140, speed: 3.2, radius: 0.4, near: 4, far: 7, cooldown: [2.2, 3.4], score: 150 },
+  // one creature unique to each floor (game/enemies/floorbeasts.js)
+  scorpion: { hp: 90, speed: 3.0, radius: 0.45, damage: 1, range: 1.9, reach: 1.55, windup: 0.55, stingTime: 0.25, recover: 0.5, cooldown: 1.4, slow: 1.5, score: 120 }, // floor 1
+  priest: { hp: 80, speed: 2.4, radius: 0.35, damage: 0.5, near: 4, far: 6.5, flee: 2.5, throwRange: 8, windup: 0.5, flight: 0.9, burst: 1.1, cooldown: [2.2, 3.2], slow: 2, score: 110 }, // floor 2
+  locusts: { hp: 60, speed: 2.3, radius: 0.7, damage: 0.5, biteEvery: 1, wakeRange: 5, score: 60 }, // floor 3
+  croc: { hp: 150, speed: 1.8, radius: 0.5, damage: 1.5, turn: 2.2, range: 3.0, reach: 1.9, windup: 0.55, lungeSpeed: 10, lungeTime: 0.32, recover: 0.9, cooldown: 1.6, score: 180 }, // floor 4
+  bennu: { hp: 70, speed: 6, radius: 0.4, damage: 1, orbit: 4, wakeRange: 7, windup: 0.45, diveSpeed: 9.5, diveTime: 0.85, dropEvery: 0.11, fireDelay: 0.55, fireRadius: 0.6, fireDamage: 0.5, retreat: 1, diveEvery: [2.2, 3.6], score: 130 }, // floor 5
+  ushabti: { hp: 260, speed: 1.3, radius: 0.45, damage: 1.5, armor: 0.5, range: 2.2, windup: 0.75, slamOffset: 1.1, slamRadius: 1.6, recover: 0.8, cooldown: 1.8, score: 250 }, // floor 6
+  anubis: { hp: 220, speed: 2.7, radius: 0.42, damage: 1.5, range: 2.6, reach: 2.4, windup: 0.5, thrustTime: 0.3, recover: 0.6, cooldown: 1.3,
+    stepMin: 3, stepMax: 10, sinkTime: 0.45, riseTime: 0.45, stepEvery: [5, 8], score: 240 }, // floor 7
 };
 
 export const SPIRIT_ATTACK = {
@@ -281,7 +290,7 @@ export const GOLD = {
   // (a run holds ~100 treasure piles and ~4,000 gold if you take everything;
   //  a typical winning run collects about 2,500)
   treasure: [15, 30],                // per treasure pile
-  kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12, cobra: 5, dog: 9, cat: 7 },
+  kill: { mummy: 8, bat: 3, scarab: 2, spirit: 12, cobra: 5, dog: 9, cat: 7, scorpion: 7, priest: 10, locusts: 4, croc: 14, bennu: 10, ushabti: 20, anubis: 18 },
   floorClear: 30,                    // × the floor number
   boss: 400,
   sphinx: 120,

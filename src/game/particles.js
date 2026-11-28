@@ -141,6 +141,11 @@ export const COLORS = {
   warn: [3.0, 0.6, 0.2],
   venom: [0.7, 2.6, 0.3],
   stone: [0.85, 0.78, 0.64],
+  natron: [1.6, 2.2, 1.5],
+  shadow: [0.07, 0.05, 0.1],
+  chitin: [0.35, 0.24, 0.12],
+  locust: [0.45, 0.42, 0.18],
+  scale: [0.22, 0.3, 0.16],
 };
 
 export const ELEMENT_COLOR = { fire: COLORS.fire, water: COLORS.water, sand: COLORS.sandSpirit, storm: COLORS.storm };

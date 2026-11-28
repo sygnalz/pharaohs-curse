@@ -21,7 +21,6 @@ import { updateBoss, bossDefeated } from './boss.js';
 import { updateTraps } from './traps.js';
 import { updatePickups } from './pickups.js';
 import { updatePots } from './pots.js';
-import { updateTwist } from './floortwist.js';
 import { updateBlessings } from './blessings.js';
 import { updateMovingWalls } from './movingwalls.js';
 import { COLORS } from './particles.js';
@@ -188,7 +187,6 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     updateProjectiles(g, dt);
     updatePickups(g, dt);
     updatePots(g, dt);
-    updateTwist(g, dt);
     updateBlessings(g, dt);
     updateMovingWalls(g, dt);
     updateDoorAndStairs(g, dt);

@@ -12,8 +12,14 @@ import { createSpirit, updateSpirit } from './spirit.js';
 import { createCobra, updateCobra } from './cobra.js';
 import { createGuardian, updateGuardian } from './guardian.js';
 import { updateSphinx } from '../sphinx.js';
+import { createScorpion, updateScorpion, createPriest, updatePriest, createLocusts, updateLocusts, createCroc, updateCroc,
+  createBennu, updateBennu, createUshabti, updateUshabti, createAnubis, updateAnubis } from './floorbeasts.js';
 
-const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit, cobra: updateCobra, dog: updateGuardian, cat: updateGuardian, sphinx: updateSphinx };
+const UPDATE = { mummy: updateMummy, bat: updateBat, scarab: updateScarab, spirit: updateSpirit, cobra: updateCobra, dog: updateGuardian, cat: updateGuardian, sphinx: updateSphinx,
+  scorpion: updateScorpion, priest: updatePriest, locusts: updateLocusts, croc: updateCroc, bennu: updateBennu, ushabti: updateUshabti, anubis: updateAnubis };
+
+// the floor creatures (one unique to each floor)
+const CREATE = { scorpion: createScorpion, priest: createPriest, locusts: createLocusts, croc: createCroc, bennu: createBennu, ushabti: createUshabti, anubis: createAnubis };
 
 /** Create one enemy at world (x,z). opts: { sleeping, element, awake, summoned } */
 export function spawnEnemy(g, type, x, z, opts = {}) {
@@ -24,6 +30,7 @@ export function spawnEnemy(g, type, x, z, opts = {}) {
   else if (type === 'spirit') e = createSpirit(g, x, z, opts.element);
   else if (type === 'cobra') e = createCobra(g, x, z);
   else if (type === 'dog' || type === 'cat') e = createGuardian(g, type, x, z);
+  else if (CREATE[type]) e = CREATE[type](g, x, z);
   else return null;
   e.summoned = !!opts.summoned;
   if (opts.awake) e.wake ? e.wake(g, e) : (e.awake = true);
@@ -103,7 +110,7 @@ export function drawEnemies(g, out, takeMat, anim) {
   for (const e of g.enemies) {
     if (e.dead && !e.isBoss) continue;
     if (e.isBoss) continue; // boss.js draws itself
-    if (e.state === 'sleep') continue; // hidden under the lid
+    if (e.state === 'sleep' || e.hidden) continue; // hidden under the lid / sunk into shadow
     anim.t = e.animT;
     anim.move = e.move;
     anim.attack = e.attack;
@@ -137,5 +144,6 @@ export function enemyLights(g, push) {
     if (e.dead || e.type !== 'spirit') continue;
     push(e.x, e.y + 0.9, e.z, e.color, 1.1 + e.attack * 1.5, 4.5);
   }
+  for (const e of g.enemies) if (!e.dead && e.type === 'bennu') push(e.x, e.y, e.z, [1.0, 0.5, 0.15], 1.2 + (e.state === 'dive' ? 1 : 0), 4.5);
   mummyLights(g, push);
 }

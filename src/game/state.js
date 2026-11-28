@@ -101,7 +101,7 @@ export function setPyramid(g, n) {
 /** Gold straight into the saved wallet (kept even if you die), with a popup. */
 export function addGold(g, n, x, z) {
   if (!g.save || !(n > 0)) return 0;
-  const v = Math.max(1, Math.round(n * g.diff.gold * (g.goldMult || 1))); // goldMult: floor twist
+  const v = Math.max(1, Math.round(n * g.diff.gold));
   g.save.gold += v;
   g.runGold += v;
   if (x !== undefined) label(g, x, 2.2, z, `+${v}g`, '#ffd65a');

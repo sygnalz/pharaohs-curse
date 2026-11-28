@@ -73,21 +73,6 @@ summons servants and, from phase 2, calls down curse rain on you. Only those
 telegraphed attacks hurt: standing right next to a pharaoh is safe. The roster
 lives in `src/game/pharaohs.js`.
 
-## The seven floors
-Every floor of a pyramid has its own surfaces, its own air and one twist
-(`src/game/floortwist.js`; the surfaces are the per-floor styles in
-`src/render/shaders.js`). The twist is announced a moment after you arrive.
-
-| Floor | Look | Twist |
-|---|---|---|
-| 1 Sunken Galleries | Sandstone blocks with sand drifted over the tiles and against the walls; sand trickles from the ceiling | **Sunbeams**: standing in a shaft of daylight rests your torch and slowly refills it |
-| 2 Embalmers | White plaster walls with a painted frieze and ochre dado, pale limestone slabs crusted with natron; low mist | **Natron fumes**: a third of the jars are cursed and burst into a choking cloud instead of dropping a heart |
-| 3 Bat Roosts | Raw cave rock with strata, wet streaks and guano; an uneven rock floor with puddles; water drips | **Echoes**: every sound carries twice as far, and sprinting footsteps wake things |
-| 4 Chamber of the Nile | Glazed blue-green faience tiles, wet flagstones with rippling puddles; fireflies | **Damp air**: the torch burns 35% faster, but braziers refill it twice as fast |
-| 5 Burning Sanctum | Speckled red granite, cracked basalt with glowing lava seams; rising embers and ash | **Searing heat**: the torch burns at half rate, but sprinting tires you 50% faster |
-| 6 Gilded Ascent | Gold-leaf panels with lapis bands, a marble checkerboard with gold inlay; gold glints | **Greed**: gold is worth double, but grabbing treasure wakes everything nearby |
-| 7 Pharaoh's Tomb | Black basalt with crawling green glyphs, an obsidian starfield floor (the Duat); spirit wisps | **The Duat**: the souls of the slain fly into you and heal a quarter heart |
-
 ## Tomb creatures
 Besides mummies, bats, scarabs and elemental spirits, the tombs hold:
 
@@ -98,6 +83,18 @@ Besides mummies, bats, scarabs and elemental spirits, the tombs hold:
   sit on low plinths and can't be harmed. Walk close (or hit one) and the stone
   cracks away. The hound crouches, then pounces. The cat weaves in, then
   pounces or rakes twice.
+
+Each floor also has a creature found nowhere else in the pyramid:
+
+| Floor | Creature | What it does |
+|---|---|---|
+| 1 | Giant scorpion | Arches its tail back, then stings forward. The venom slows you. |
+| 2 | Embalmer priest | Wears an Anubis mask and keeps its distance, backing away if you close in. Lobs natron flasks that burst on a marked circle and slow you. |
+| 3 | Locust swarm | A buzzing cloud that drifts after you and bites every second while it covers you. |
+| 4 | Crocodile | Slow, and slow to turn, but it gapes its jaws and then lunges fast and far. Get beside it, not in front. |
+| 5 | Bennu firebird | Circles overhead, then dives in a straight line, leaving a trail of fire that flares up a moment later. |
+| 6 | Golden ushabti | Slow and armoured: your blows do half damage. It raises its arms and slams a marked circle in front of it. |
+| 7 | Anubis sentinel | A jackal-headed spearman with a long thrust. Every few seconds it sinks into shadow and rises behind you. |
 
 ## The Great Sphinx (floor 4)
 On floor 4 the stairs lie in a larger court guarded by the Great Sphinx, a
