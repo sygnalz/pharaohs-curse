@@ -34,8 +34,8 @@ hurt. Stand near a brazier (or drink an oil flask) to refill and relight it.
 
 **Dark floors.** Two floors in every pyramid (picked at random from floors
 2, 3, 5 and 6) lie in total darkness: no braziers, no wall torches, no oil
-flasks, only the scarab key's faint glow. You arrive with a full torch, and it
-burns half as fast there, but there is no way to refill it: find the key and
+flasks, only the scarab key's faint glow. You arrive with a full torch, but it
+burns 1.5x as fast there (about 1.5 minutes) and there is no way to refill it: find the key and
 get up the stairs before the flame bar runs out. If it does, the dark takes
 2 hearts every second until you die. The dev panel marks them "(dark)".
 

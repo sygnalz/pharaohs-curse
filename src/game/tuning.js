@@ -44,7 +44,7 @@ export const DASH = { time: 0.18, speed: 16, cooldown: 0.8, extraInvuln: 0.06 };
 
 export const TORCH = {
   maxOil: 100,
-  burn: 1.0,           // oil per second
+  burn: 0.75,          // oil per second (a full torch lasts about 2 min 13 s)
   nearBurn: 0.25,      // burn rate multiplier near a brazier (before refill kicks in)
   refillRate: 35,      // oil per second while standing by a brazier
   refillRange: 3.4,    // distance to a brazier light that counts as "near"
@@ -62,9 +62,9 @@ export const TORCH = {
   lowFrac: 0.2,        // warning threshold
   darkInterval: 2.6,   // seconds between "the dark" damage ticks at 0 oil
   darkDamage: 0.5,
-  // dark floors (no braziers): the torch burns half as fast, but once it's out
+  // dark floors (no braziers): the torch burns 1.5x as fast (about 89 s from full); once it is out
   // the dark takes 2 hearts every second
-  darkFloorBurn: 0.5,
+  darkFloorBurn: 1.5,
   darkFloorInterval: 1,
   darkFloorDamage: 2,
   handHeight: 1.6,
