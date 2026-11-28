@@ -2,6 +2,7 @@
 // score, and the "noise" that wakes nearby enemies.
 
 import { PLAYER, GOLD, SHOP } from './tuning.js';
+import { twistMods, onEnemyKilled } from './floortwist.js';
 import { COLORS, ELEMENT_COLOR } from './particles.js';
 import { shake, sfx, addScore, addGold, message, flash, lightFlash } from './state.js';
 
@@ -96,6 +97,7 @@ export function killEnemy(g, e) {
   g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });
   g.particles.burst(e.x, y, e.z, 10, 3.5, 0.6, 0.12, puff[1], { a: 0.9, drag: 2, gravity: 2 });
   sfx(g, 'enemyDie', e.x, e.z);
+  onEnemyKilled(g, e);
   if (!e.summoned && GOLD.kill[e.type]) addGold(g, GOLD.kill[e.type]);
   if (e.score && !e.summoned) addScore(g, e.score, e.x, e.z);
   else if (e.score) addScore(g, Math.round(e.score * 0.25), e.x, e.z);
@@ -109,6 +111,7 @@ export function wakeEnemy(g, e) {
 
 /** Loud actions (swings, traps, explosions) wake enemies within `radius`. */
 export function noise(g, x, z, radius) {
+  radius *= twistMods(g).noise; // the echoing caves carry sound further
   const r2 = radius * radius;
   for (const e of g.enemies) {
     if (e.dead || e.awake || e.isBoss) continue;

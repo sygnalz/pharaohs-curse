@@ -18,6 +18,7 @@ import { setupPickups } from './pickups.js';
 import { setupPots } from './pots.js';
 import { setupBlessings } from './blessings.js';
 import { setupMovingWalls } from './movingwalls.js';
+import { setupTwist } from './floortwist.js';
 import { clearProjectiles } from './projectiles.js';
 import { snapCamera } from './camera.js';
 import { message, sfx, shake, addScore, addGold, persist } from './state.js';
@@ -68,6 +69,7 @@ export function loadFloor(g, index) {
   setupTraps(g);
   setupPickups(g);
   setupPots(g);
+  setupTwist(g); // this floor's twist (after the pots: some jars may be cursed)
   setupBlessings(g);
   setupMovingWalls(g); // after blessings so walls avoid them
   snapCamera(g, g.player.x, g.player.z);

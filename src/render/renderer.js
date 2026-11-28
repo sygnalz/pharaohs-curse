@@ -456,6 +456,7 @@ export function createRenderer(canvas) {
     p.set('uMetalness', mat.metalness ?? 0);
     p.set('uPulse', mat.pulse || 0);
     p.set('uPattern', PATTERN_IDS[mat.pattern] || 0);
+    p.set('uStyle', mat.style || 0);
   }
 
   const IDENTITY = mat4();

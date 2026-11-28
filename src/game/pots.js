@@ -4,6 +4,7 @@
 // Pots are dynamic objects: drawn here each frame, not in the static mesh.
 
 import { mat4FromTRS, angleDiff } from '../core/math.js';
+import { cursedPot } from './floortwist.js';
 import { moveCircle } from '../world/collision.js';
 import { POT } from './tuning.js';
 import { sfx } from './state.js';
@@ -62,7 +63,7 @@ export function breakPot(g, pot, dirX = 0, dirZ = 0) {
   parts.burst(pot.x, 0.35, pot.z, 12, 1.8, 0.9, 0.22, COLORS.dust, { a: 0.5, up: 0.6, drag: 2.5, sizeEnd: 0.4 });
   sfx(g, 'potBreak', pot.x, pot.z);
   noise(g, pot.x, pot.z, BREAK_NOISE);
-  spawnHeart(g, pot.x, pot.z);
+  if (!cursedPot(g, pot)) spawnHeart(g, pot.x, pot.z);
 }
 
 /** Sword arc test, same shape as the enemy hit test. Returns pots broken. */

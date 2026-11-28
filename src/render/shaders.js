@@ -122,6 +122,9 @@ uniform float uMetalness;
 uniform float uPulse;
 uniform float uEmBoost;
 uniform int uPattern;      // 0 none, 1 floor, 2 wall, 3 sand, 4 gold
+uniform int uStyle;        // per-floor surface style for floor/wall patterns (see floorDetail)
+float sMetal;              // set by surface styles: metal mask and extra glow
+vec3 sEm;
 uniform float uTime;
 uniform vec3 uCamFwd;
 uniform vec3 uCamTarget;
@@ -196,7 +199,7 @@ float glyphMask(vec2 p, float h) {
 }
 
 // Sandstone blocks with mortar grooves, plus a carved frieze band.
-void wallDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+void sandWall(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
   bool top = Ng.y > 0.6;
   vec2 q;
   vec3 tU;
@@ -269,6 +272,8 @@ void wallDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough
   N = normalize(N + nOff);
 }
 
+void wallDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough); // per-floor style, below
+
 // Hieroglyph walls: the normal sandstone blocks, overlaid with a tall carved
 // panel of glyph columns inlaid with gold. The inlay glows with the
 // material's emissive colour, and the glow shimmers: a slow light wave
@@ -321,7 +326,7 @@ void glyphDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float roug
 }
 
 // Large 2x2 tiles with gaps, per-tile tone and the odd crack.
-void floorDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+void tileFloor(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
   if (Ng.y < 0.5) return;
   vec2 t = P.xz * 0.5;
   vec2 id = floor(t);
@@ -373,6 +378,336 @@ void goldDetail(vec3 P, inout vec3 alb, inout float rough, inout vec3 em) {
   alb *= 0.88 + 0.2 * streak;
   float sweep = pow(max(sin((P.x + P.y * 0.7 + P.z) * 1.3 - uTime * 1.6), 0.0), 24.0);
   em += alb * sweep * 0.35;
+}
+
+// ---- per-floor surface styles (uStyle, set from the floor's theme) -------
+//   0 Sunken Galleries   sandstone blocks, sand drifted against walls and over the tiles
+//   1 Embalmers          white lime plaster with painted dado and frieze / pale limestone slabs, natron crust
+//   2 Bat Roosts         raw cave rock with strata, wet streaks and guano / uneven rock floor with puddles
+//   3 Nile               glazed blue-green faience tiles / wet flagstones with rippling puddles
+//   4 Burning Sanctum    speckled red granite / cracked basalt with glowing lava seams
+//   5 Gilded Ascent      gold-leaf panels with lapis bands / polished marble checkerboard with gold inlay
+//   6 Pharaoh's Tomb     black basalt with crawling green glyphs / obsidian starfield (the Duat)
+
+// Hue of the theme colour (around 1.0) so styles keep a touch of the pharaoh's palette.
+vec3 themeHue(vec3 a) { return a / max(0.05, dot(a, vec3(0.3333))); }
+
+void wallFrame(vec3 P, vec3 Ng, out vec2 q, out vec3 tU, out vec3 tV, out float seed, out bool top) {
+  top = Ng.y > 0.6;
+  if (top) {
+    q = P.xz; tU = vec3(1.0, 0.0, 0.0); tV = vec3(0.0, 0.0, 1.0); seed = 3.0;
+  } else if (abs(Ng.x) > abs(Ng.z)) {
+    q = vec2(P.z, P.y); tU = vec3(0.0, 0.0, 1.0); tV = vec3(0.0, 1.0, 0.0);
+    seed = floor(P.x + 0.5) * 7.0 + sign(Ng.x) * 3.0;
+  } else {
+    q = vec2(P.x, P.y); tU = vec3(1.0, 0.0, 0.0); tV = vec3(0.0, 1.0, 0.0);
+    seed = floor(P.z + 0.5) * 11.0 + sign(Ng.z) * 5.0;
+  }
+}
+
+// Wind-rippled sand colour/normal at a floor point (shared by drifts).
+vec3 sandAt(vec2 xz, inout vec3 N, float amt) {
+  vec2 dir = vec2(0.8, 0.6);
+  float phase = dot(xz, dir) * 5.5 + fbm(xz * 0.7) * 6.0;
+  N = normalize(N + vec3(dir.x, 0.0, dir.y) * cos(phase) * 0.22 * amt);
+  float sparkle = step(0.975, hash12(floor(xz * 18.0)));
+  return vec3(0.8, 0.64, 0.42) * ((0.9 + 0.08 * sin(phase)) * (0.86 + 0.28 * fbm(xz * 3.0)) + sparkle * 0.18);
+}
+
+void plasterWall(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+  wallFrame(P, Ng, q, tU, tV, seed, top);
+  float n = fbm(q * 2.2 + seed);
+  vec3 hue = mix(vec3(1.0), themeHue(alb), 0.2);
+  vec3 plaster = vec3(0.92, 0.88, 0.8) * (0.9 + 0.14 * n);
+  vec3 c = plaster;
+  float ink = 0.0;
+  if (!top) {
+    float y = P.y;
+    if (y < 0.55) c = vec3(0.62, 0.24, 0.13) * (0.85 + 0.2 * n);           // ochre dado
+    if (y > 2.2 && y < 2.55) {                                            // painted frieze
+      float k = q.x / 0.2;
+      float m = mod(floor(k), 3.0);
+      vec3 paint = m < 1.0 ? vec3(0.14, 0.28, 0.62) : (m < 2.0 ? vec3(0.66, 0.2, 0.12) : vec3(0.2, 0.46, 0.32));
+      float sep = 1.0 - smoothstep(0.012, 0.024, min(fract(k), 1.0 - fract(k)) * 0.2);
+      c = mix(paint * (0.85 + 0.2 * n), plaster, sep);
+    }
+    ink = 1.0 - smoothstep(0.012, 0.026, min(abs(y - 0.55), min(abs(y - 2.2), abs(y - 2.55))));
+    c *= 0.72 + 0.28 * smoothstep(0.0, 0.7, y);
+  }
+  c = mix(c, vec3(0.06, 0.05, 0.05), ink);
+  // plaster flaked away in patches, showing the stone beneath
+  float fl = fbm(q * 1.4 + seed * 0.37);
+  float flake = smoothstep(0.64, 0.67, fl);
+  float rim = smoothstep(0.62, 0.65, fl) - flake;
+  c = mix(c, alb * (0.55 + 0.35 * n), flake);
+  c *= 1.0 - rim * 0.35;
+  alb = c * hue;
+  rough = mix(0.82, 1.0, flake);
+  float h2 = fbm(q * 2.2 + seed + 3.1);
+  N = normalize(N + (tU * (n - 0.5) + tV * (h2 - 0.5)) * 0.18 + (tU + tV) * rim * 0.4);
+}
+
+void caveWall(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+  wallFrame(P, Ng, q, tU, tV, seed, top);
+  vec2 w = q + vec2(fbm(q * 0.6 + seed), fbm(q * 0.6 + seed + 4.0)) * 1.3;
+  float h = fbm(w * 1.7);
+  float hx = fbm((w + vec2(0.06, 0.0)) * 1.7) - h;
+  float hy = fbm((w + vec2(0.0, 0.06)) * 1.7) - h;
+  N = normalize(N - (tU * hx + tV * hy) * 9.0);
+  float strata = 0.5 + 0.5 * sin(P.y * 7.0 + fbm(q * 0.8 + seed) * 4.0);
+  vec3 c = mix(vec3(0.44, 0.37, 0.3), vec3(0.3, 0.25, 0.22), strata) * (0.7 + 0.6 * h);
+  float streak = smoothstep(0.55, 0.78, vnoise(vec2(q.x * 4.0 + seed, q.y * 0.35)));
+  c *= 1.0 - streak * 0.4;
+  float guano = smoothstep(0.72, 0.82, vnoise(vec2(q.x * 6.0 + seed * 1.3, q.y * 0.5))) * smoothstep(1.2, 2.8, P.y);
+  c = mix(c, vec3(0.82, 0.8, 0.72), guano * 0.75);
+  if (top) c *= 0.55;
+  else c *= 0.6 + 0.4 * smoothstep(0.0, 1.0, P.y);
+  alb = c * mix(vec3(1.0), themeHue(alb), 0.35);
+  rough = 0.95 - streak * 0.45;
+}
+
+void faienceWall(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+  wallFrame(P, Ng, q, tU, tV, seed, top);
+  vec3 hue = mix(vec3(1.0), themeHue(alb), 0.2);
+  if (top || P.y < 0.62) {
+    // dark green stone base with a zigzag "water" band along its top
+    vec3 c = vec3(0.16, 0.24, 0.22) * (0.8 + 0.4 * fbm(q * 3.0 + seed));
+    if (!top) {
+      float zig = 0.5 + 0.05 * (abs(fract(q.x * 2.5) - 0.5) * 4.0 - 1.0);
+      float line = 1.0 - smoothstep(0.012, 0.028, abs(P.y - zig));
+      c = mix(c, vec3(0.3, 0.65, 0.85), line);
+      c *= 0.65 + 0.35 * smoothstep(0.0, 0.5, P.y);
+    }
+    alb = c * hue;
+    rough = 0.55;
+    return;
+  }
+  const float TS = 0.25;
+  vec2 t = q / TS;
+  vec2 id = floor(t);
+  vec2 f = fract(t);
+  vec2 e = min(f, 1.0 - f) * TS;
+  float edge = min(e.x, e.y);
+  float grout = 1.0 - smoothstep(0.008, 0.018, edge);
+  float bevel = 1.0 - smoothstep(0.01, 0.05, edge);
+  vec2 away = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0);
+  vec2 gd = e.x < e.y ? vec2(away.x, 0.0) : vec2(0.0, away.y);
+  float h = hash12(id + seed);
+  vec3 glaze = mix(vec3(0.08, 0.5, 0.52), vec3(0.06, 0.2, 0.55), h) * (0.85 + 0.3 * vnoise(q * 9.0 + h * 7.0));
+  if (h > 0.93) glaze = vec3(0.85, 0.7, 0.3);                // the odd gilded tile
+  // a lotus band of pale tiles at frieze height
+  if (P.y > 1.9 && P.y < 2.15) glaze = mix(vec3(0.86, 0.84, 0.74), vec3(0.2, 0.45, 0.5), step(0.5, fract(q.x * 2.0)));
+  alb = mix(glaze, vec3(0.78, 0.76, 0.68), grout) * hue;
+  rough = mix(0.18, 0.95, grout);
+  N = normalize(N + (tU * gd.x + tV * gd.y) * bevel * 0.5);
+}
+
+void goldWall(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+  wallFrame(P, Ng, q, tU, tV, seed, top);
+  vec3 gold = vec3(1.0, 0.74, 0.3);
+  vec3 lapis = vec3(0.07, 0.14, 0.5);
+  float streak = vnoise(vec2(q.x * 2.0, q.y * 60.0)) * 0.6 + vnoise(vec2(q.x * 60.0, q.y * 2.0)) * 0.4;
+  if (top) { alb = lapis * 0.8; rough = 0.4; return; }
+  float y = P.y;
+  bool band = (y > 1.55 && y < 1.95) || y < 0.4;
+  if (band) {
+    // lapis bands studded with gold stars
+    vec2 sp = vec2(q.x / 0.2, (y - (y < 0.4 ? 0.2 : 1.75)) / 0.2 + 0.5);
+    float star = 1.0 - smoothstep(0.08, 0.14, length(fract(sp) - 0.5));
+    alb = mix(lapis * (0.85 + 0.3 * fbm(q * 6.0)), gold, star);
+    sMetal = star;
+    rough = mix(0.35, 0.25, star);
+    return;
+  }
+  // raised gold panels framed by grooves
+  vec2 pc = vec2(q.x / 1.0, (y - 0.4) / 1.15);
+  vec2 f = fract(pc);
+  vec2 e = min(f, 1.0 - f) * vec2(1.0, 1.15);
+  float edge = min(e.x, e.y);
+  float groove = 1.0 - smoothstep(0.03, 0.05, edge);
+  float bevel = 1.0 - smoothstep(0.04, 0.12, edge);
+  vec2 away = vec2(f.x < 0.5 ? -1.0 : 1.0, f.y < 0.5 ? -1.0 : 1.0);
+  vec2 gd = e.x < e.y ? vec2(away.x, 0.0) : vec2(0.0, away.y);
+  alb = gold * (0.85 + 0.2 * streak) * (1.0 - groove * 0.6);
+  sMetal = 1.0 - groove * 0.8;
+  rough = clamp(0.22 + 0.3 * streak + groove * 0.5, 0.1, 1.0);
+  N = normalize(N + (tU * gd.x + tV * gd.y) * bevel * 0.6);
+  float sweep = pow(max(sin((P.x + P.y * 0.7 + P.z) * 1.3 - uTime * 1.6), 0.0), 24.0);
+  sEm += alb * (sweep * 0.3 + 0.05);
+}
+
+// Per-floor wall: dispatches on uStyle (sandWall is the classic sandstone).
+void wallDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  if (uStyle == 1) { plasterWall(P, Ng, alb, N, rough); return; }
+  if (uStyle == 2) { caveWall(P, Ng, alb, N, rough); return; }
+  if (uStyle == 3) { faienceWall(P, Ng, alb, N, rough); return; }
+  if (uStyle == 5) { goldWall(P, Ng, alb, N, rough); return; }
+  if (uStyle == 4) {
+    // polished, speckled red granite in big blocks
+    vec3 hue = mix(vec3(1.0), themeHue(alb), 0.3);
+    alb = vec3(0.6, 0.27, 0.2) * hue;
+    sandWall(P, Ng, alb, N, rough);
+    vec2 sp = abs(Ng.x) > abs(Ng.z) ? P.zy : P.xy;
+    if (Ng.y > 0.6) sp = P.xz;
+    float s = hash12(floor(sp * 55.0));
+    alb *= s < 0.18 ? 0.35 : (s > 0.9 ? 1.6 : 1.0);
+    rough *= 0.45;
+    // soot rising toward the ceiling
+    if (Ng.y < 0.6) alb *= 1.0 - 0.45 * smoothstep(1.8, 3.0, P.y);
+    return;
+  }
+  if (uStyle == 6) {
+    // polished black basalt; green glyphs glow and crawl up the walls
+    alb = vec3(0.1, 0.1, 0.12) * mix(vec3(1.0), themeHue(alb), 0.25);
+    sandWall(P, Ng, alb, N, rough);
+    rough *= 0.4;
+    if (Ng.y > 0.6 || P.y < 0.5 || P.y > 2.7) return;
+    vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+    wallFrame(P, Ng, q, tU, tV, seed, top);
+    float col = floor(q.x / 0.5);
+    float row = floor((P.y - 0.5) / 0.44);
+    float gh = hash12(vec2(col * 1.7 + row * 13.1, seed));
+    if (gh > 0.55) return;                                  // scattered, not every cell
+    vec2 gp = (vec2(fract(q.x / 0.5), fract((P.y - 0.5) / 0.44)) - 0.5) * vec2(1.3, 1.25) + 0.5;
+    float m = glyphMask(gp, gh / 0.55);
+    float wave = pow(0.5 + 0.5 * sin(uTime * 1.8 - P.y * 2.2 + col * 1.3 + seed), 4.0);
+    sEm += vec3(0.25, 1.5, 0.7) * m * (0.2 + 1.4 * wave);
+    alb = mix(alb, vec3(0.1, 0.3, 0.2), m);
+    return;
+  }
+  sandWall(P, Ng, alb, N, rough);
+  if (uStyle == 0 && Ng.y < 0.6) {
+    // sand drifted against the foot of the walls
+    vec2 q; vec3 tU; vec3 tV; float seed; bool top;
+    wallFrame(P, Ng, q, tU, tV, seed, top);
+    float drift = 0.15 + 0.45 * fbm(vec2(q.x * 0.7, seed));
+    float a = 1.0 - smoothstep(drift - 0.08, drift, P.y);
+    vec3 Ns = N;
+    alb = mix(alb, sandAt(vec2(q.x, P.y * 3.0), Ns, 0.0) * 0.9, a);
+    rough = mix(rough, 1.0, a);
+  }
+}
+
+// Irregular flagstones: distance to the nearest cell edge of a jittered grid.
+vec3 voronoiEdge(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  float d1 = 8.0;
+  float d2 = 8.0;
+  vec2 cid = vec2(0.0);
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+    vec2 g = vec2(float(x), float(y));
+    vec2 o = vec2(hash12(i + g), hash12(i + g + 7.3)) * 0.8 + 0.1;
+    float d = length(g + o - f);
+    if (d < d1) { d2 = d1; d1 = d; cid = i + g; } else if (d < d2) d2 = d;
+  }
+  return vec3(d2 - d1, cid);
+}
+
+// Per-floor floor: dispatches on uStyle (tileFloor is the classic 2x2 tiles).
+void floorDetail(vec3 P, vec3 Ng, inout vec3 alb, inout vec3 N, inout float rough) {
+  if (Ng.y < 0.5) return;
+  vec2 xz = P.xz;
+  vec3 hue = themeHue(alb);
+  if (uStyle == 1) {
+    // big pale limestone slabs, polished, crusted with white natron in patches
+    vec2 t = xz / vec2(3.0, 2.0);
+    vec2 f = fract(t);
+    vec2 e = min(f, 1.0 - f) * vec2(3.0, 2.0);
+    float gap = 1.0 - smoothstep(0.02, 0.045, min(e.x, e.y));
+    float h = hash12(floor(t));
+    float n = fbm(xz * 1.7);
+    vec3 c = vec3(0.86, 0.8, 0.68) * (0.86 + 0.14 * h) * (0.85 + 0.3 * n) * mix(vec3(1.0), hue, 0.25);
+    float salt = smoothstep(0.6, 0.68, fbm(xz * 0.9 + 3.0)) * (0.6 + 0.4 * vnoise(xz * 14.0));
+    float stain = smoothstep(0.7, 0.76, fbm(xz * 0.5 + 11.0));
+    c = mix(c, vec3(0.97, 0.97, 0.94), salt);
+    c *= 1.0 - stain * 0.35;
+    alb = c * (1.0 - gap * 0.6);
+    rough = mix(0.4, 1.0, max(salt, gap));
+    return;
+  }
+  if (uStyle == 2) {
+    // uneven cave floor, dark puddles in the hollows, guano specks
+    float h = fbm(xz * 1.2);
+    float hx = fbm((xz + vec2(0.06, 0.0)) * 1.2) - h;
+    float hz = fbm((xz + vec2(0.0, 0.06)) * 1.2) - h;
+    float puddle = 1.0 - smoothstep(0.3, 0.34, h);
+    N = normalize(N - vec3(hx, 0.0, hz) * 7.0 * (1.0 - puddle));
+    vec3 c = vec3(0.4, 0.34, 0.28) * (0.7 + 0.6 * fbm(xz * 3.0 + 5.0)) * mix(vec3(1.0), hue, 0.35);
+    float speck = step(0.93, hash12(floor(xz * 12.0))) * step(0.5, fbm(xz * 0.8));
+    c = mix(c, vec3(0.8, 0.78, 0.7), speck * 0.7);
+    alb = mix(c, c * 0.35, puddle);
+    rough = mix(0.9, 0.08, puddle);
+    return;
+  }
+  if (uStyle == 3) {
+    // wet, irregular flagstones; puddles with rain-like ripple rings
+    vec3 v = voronoiEdge(xz * 0.9);
+    float gap = 1.0 - smoothstep(0.03, 0.07, v.x);
+    float h = hash12(v.yz);
+    vec3 c = mix(vec3(0.22, 0.27, 0.26), vec3(0.3, 0.31, 0.28), h) * (0.8 + 0.4 * fbm(xz * 2.5)) * mix(vec3(1.0), hue, 0.3);
+    float puddle = smoothstep(0.6, 0.66, fbm(xz * 0.45 + 2.0));
+    vec2 cell = floor(xz * 1.3);
+    vec2 rp = fract(xz * 1.3) - 0.5;
+    float ph = fract(uTime * 0.5 + hash12(cell));
+    float ring = sin((length(rp) - ph * 0.5) * 60.0) * (1.0 - ph) * (1.0 - smoothstep(0.0, 0.5, length(rp)));
+    N = normalize(N + vec3(rp.x, 0.0, rp.y) * ring * 0.35 * puddle);
+    alb = mix(c * (1.0 - gap * 0.55), c * 0.45, puddle);
+    rough = mix(mix(0.38, 0.95, gap), 0.04, puddle);
+    return;
+  }
+  if (uStyle == 5) {
+    // polished marble checkerboard with gold inlay between the squares
+    vec2 t = xz;
+    vec2 id = floor(t);
+    vec2 f = fract(t);
+    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+    float inlay = 1.0 - smoothstep(0.025, 0.04, edge);
+    float dark = mod(id.x + id.y, 2.0);
+    float vein = 1.0 - smoothstep(0.0, 0.04, abs(fbm(xz * 1.6 + fbm(xz * 3.0) * 1.5 + id * 3.0) - 0.5));
+    vec3 c = dark > 0.5 ? vec3(0.07, 0.07, 0.09) + vein * vec3(0.5, 0.42, 0.2) : vec3(0.9, 0.86, 0.78) - vein * vec3(0.25, 0.25, 0.22);
+    alb = mix(c, vec3(1.0, 0.74, 0.3), inlay);
+    sMetal = inlay;
+    rough = mix(0.12, 0.25, inlay);
+    return;
+  }
+  // styles 0, 4, 6 start from the classic tiles
+  if (uStyle == 4) alb = vec3(0.16, 0.13, 0.12) * mix(vec3(1.0), hue, 0.3);
+  if (uStyle == 6) alb = vec3(0.04, 0.04, 0.06);
+  tileFloor(P, Ng, alb, N, rough);
+  if (uStyle == 0) {
+    // drifts of sand blown over the tiles
+    float a = smoothstep(0.44, 0.56, fbm(xz * 0.32 + 7.0));
+    vec3 Ns = N;
+    vec3 s = sandAt(xz, Ns, 1.0) * mix(vec3(1.0), hue, 0.3);
+    alb = mix(alb, s, a);
+    N = normalize(mix(N, Ns, a));
+    rough = mix(rough, 1.0, a);
+  } else if (uStyle == 4) {
+    // molten seams glowing through cracked basalt
+    vec2 cp = xz * 0.7;
+    float n = vnoise(cp + vnoise(cp * 2.0) * 0.9);
+    float seam = 1.0 - smoothstep(0.0, 0.022, abs(n - 0.5));
+    float pulse = 0.65 + 0.35 * sin(uTime * 1.7 + xz.x * 0.6 + xz.y * 0.4);
+    sEm += vec3(2.8, 0.55, 0.06) * seam * pulse;
+    alb = mix(alb, vec3(0.3, 0.08, 0.02), seam);
+    rough *= 0.8;
+  } else if (uStyle == 6) {
+    // the Duat: a black mirror full of stars, faint green light in the joints
+    rough = 0.18;
+    float s = hash12(floor(xz * 14.0));
+    float tw = 0.5 + 0.5 * sin(uTime * (1.0 + s * 3.0) + s * 50.0);
+    vec2 sp = fract(xz * 14.0) - 0.5;
+    float dotm = 1.0 - smoothstep(0.05, 0.16, length(sp));
+    sEm += vec3(0.7, 1.0, 0.85) * step(0.985, s) * dotm * tw * 1.6;
+    vec2 f = fract(xz * 0.5);
+    float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * 2.0;
+    sEm += vec3(0.05, 0.35, 0.18) * (1.0 - smoothstep(0.015, 0.045, edge)) * (0.5 + 0.5 * sin(uTime * 1.2 + xz.x * 0.3));
+  }
 }
 
 // ---- lighting -----------------------------------------------------------
@@ -471,11 +806,15 @@ void main() {
   // Glyph walls use the emissive colour only inside the inlay, not everywhere.
   vec3 em = uPattern == 5 ? vec3(0.0) : uEmissive * pulseFactor();
 
+  sMetal = 0.0;
+  sEm = vec3(0.0);
   if (uPattern == 5) glyphDetail(P, Ng, alb, N, rough, em);
   else if (uPattern == 1) floorDetail(P, Ng, alb, N, rough);
   else if (uPattern == 2) wallDetail(P, Ng, alb, N, rough);
   else if (uPattern == 3) sandDetail(P, Ng, alb, N);
   else if (uPattern == 4) goldDetail(P, alb, rough, em);
+  metal = max(metal, sMetal);
+  em += sEm;
 
   rough = clamp(rough, 0.06, 1.0);
   gN = N;

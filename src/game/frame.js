@@ -16,6 +16,7 @@ import { drawMovingWalls } from './movingwalls.js';
 import { COLORS } from './particles.js';
 import { drawCutscene, inPlace } from './cutscene.js';
 import { drawRitual, ritualLights } from './ritual.js';
+import { drawTwist, twistLights, emitFloorAmbient } from './floortwist.js';
 
 const IDENTITY = mat4();
 
@@ -91,6 +92,7 @@ export function createFrameBuilder() {
       drawTraps(g, draws, takeMat, takeDraw);
       drawDoor(g, draws, takeMat, anim);
       drawPots(g, draws, takeMat, anim);
+      drawTwist(g, draws, takeMat, anim);
       drawMovingWalls(g, draws, takeMat, takeDraw);
       drawBlessings(g, draws, takeMat, takeDraw);
       drawPickups(g, draws, takeMat, anim);
@@ -162,6 +164,7 @@ export function createFrameBuilder() {
     blessingLights(g, pushLight);
     bossLights(g, pushLight);
     if (p && g.screen !== 'title') ritualLights(g, pushLight);
+    twistLights(g, pushLight);
   }
 
   return { build };
@@ -218,6 +221,9 @@ export function emitAmbient(g, dt) {
       (Math.random() - 0.5) * 0.15, (Math.random() - 0.4) * 0.08, (Math.random() - 0.5) * 0.15,
       4 + Math.random() * 3, 0.03, 0.03, ...COLORS.dust, 0.35, 0, 0);
   }
+
+  // this floor's own air: sand, mist, drips, fireflies, embers, gold dust, spirits
+  if (g.screen !== 'title') emitFloorAmbient(g, dt, mx, mz);
 
   // sandstorm: streaks of sand blowing across the arena
   const storm = g.sandstorm || 0;
