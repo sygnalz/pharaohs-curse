@@ -235,24 +235,69 @@ export function createDevPanel(game, root = document.body) {
     for (const el of ['fire', 'water', 'sand', 'storm']) er2.append(spawnBtn(`${el[0].toUpperCase()}${el.slice(1)} spirit`, 'spirit', el));
 
     // pharaohs
-    const ph = section(body, 'Spawn a Pharaoh (awake, replaces any other)');
+    const ph = section(body, 'Spawn Pharaohs & Sphinxes (awake, as many as you like)');
     const phr = row(ph);
     for (const p of dev.pharaohs()) phr.append(btn(p.name, () => { dev.spawnPharaoh(p.key); say(`${p.name}, ${p.epithet}, awakens.`); }));
-    ph.append(h('div', 'dv-sub', 'Beating a Pharaoh ends the pyramid, as in the real fight.'));
+    ph.append(h('div', 'dv-sub', 'Each click adds another. Beating the last Pharaoh standing ends the pyramid, as in the real fight.'));
     const sxr = row(ph);
-    sxr.append(btn('Great Sphinx', () => { dev.spawnSphinx(); say('The Great Sphinx rises.'); }),
-      btn('Defeat Sphinx', () => say(dev.defeatSphinx() ? 'The Sphinx crumbles.' : 'No Sphinx here.', false)));
+    sxr.append(btn('Great Sphinx', () => { dev.spawnSphinx(); say('A Great Sphinx rises.'); }),
+      btn('Defeat all Sphinxes', () => { const n = dev.defeatSphinx(); say(n ? `${n} Sphinx${n > 1 ? 'es crumble' : ' crumbles'}.` : 'No Sphinx here.'); }));
+
+    // torch
+    const tc = section(body, 'Torch (light meter)');
+    const tr = row(tc);
+    for (const pct of [0, 10, 25, 50, 100]) tr.append(btn(`${pct}%`, () => { if (!dev.setOil(pct)) return say('Start a run first.', true); say(`Torch set to ${pct}%.`); }));
+    const tr2 = row(tc);
+    const oilIn = h('input', 'dv-in');
+    oilIn.type = 'number'; oilIn.min = '0'; oilIn.max = '100'; oilIn.placeholder = '0-100 %';
+    const inf = btn('Infinite light', () => { const on = dev.toggleInfiniteLight(); say(on ? 'Infinite light on: the torch never burns down.' : 'Infinite light off.'); });
+    refreshers.push((i) => inf.classList.toggle('dv-on', i.infiniteLight));
+    tr2.append(oilIn, btn('Set torch', () => {
+      const n = Number(oilIn.value);
+      if (oilIn.value === '' || !Number.isFinite(n)) return say('Type a percentage first.', true);
+      if (!dev.setOil(n)) return say('Start a run first.', true);
+      say(`Torch set to ${Math.max(0, Math.min(100, n))}%.`);
+    }), inf);
+    const tr3 = row(tc);
+    const darkBtn = btn('Make this floor dark', () => {
+      const want = !dev.info().floorDark;
+      if (!dev.setFloorDark(want)) return say('Start a run first.', true);
+      say(want ? 'This floor is now dark.' : 'This floor is lit again.');
+    });
+    refreshers.push((i) => { darkBtn.textContent = i.floorDark ? 'Make this floor lit' : 'Make this floor dark'; darkBtn.classList.toggle('dv-on', i.floorDark); });
+    tr3.append(darkBtn);
+    tc.append(h('div', 'dv-sub', 'Switching reloads the floor (enemies and pickups reset); you stay where you are.'));
+
+    // blessings
+    const bl = section(body, 'Blessings');
+    for (const b of dev.blessings()) {
+      const r = row(bl);
+      const name = h('span', '', b.name);
+      name.style.minWidth = '118px';
+      const val = h('b', '', '0');
+      val.style.minWidth = '34px'; val.style.textAlign = 'center'; val.style.color = '#ffe39a';
+      r.append(name,
+        btn('−', () => { const n = (dev.info().bless[b.key] || 0) - 1; if (!dev.setBlessing(b.key, n)) return say('Start a run first.', true); say(`${b.name}: ${Math.max(0, n)}.`); }),
+        val,
+        btn('+', () => { const n = (dev.info().bless[b.key] || 0) + 1; if (!dev.setBlessing(b.key, n)) return say('Start a run first.', true); say(`${b.name}: ${Math.min(b.max, n)}.`); }));
+      refreshers.push((i) => { val.textContent = `${i.bless[b.key] || 0}/${b.max}`; });
+    }
+    const blr = row(bl);
+    blr.append(btn('All blessings (max)', () => { dev.maxBlessings(); say('Every blessing at its highest level.'); }),
+      btn('Remove all', () => { dev.clearBlessings(); say('All blessings removed.'); }));
 
     // player & world
     const pl = section(body, 'Player & world');
     const plr = row(pl);
     const god = btn('God mode', () => { const on = dev.toggleGod(); say(on ? 'God mode on: nothing can hurt you.' : 'God mode off.'); });
     refreshers.push((i) => god.classList.toggle('dv-on', i.god));
-    plr.append(god, btn('Full heal', () => { dev.heal(); say('Health, oil and stamina refilled.'); }),
+    const noclip = btn('Noclip', () => { const on = dev.toggleNoclip(); say(on ? 'Noclip on: walk through walls.' : 'Noclip off.'); });
+    refreshers.push((i) => noclip.classList.toggle('dv-on', i.noclip));
+    plr.append(god, noclip,btn('Full heal', () => { dev.heal(); say('Health, oil and stamina refilled.'); }),
       btn('Give key', () => { dev.giveKey(); say('Key given.'); }), btn('Reveal map', () => { dev.revealMap(); say('Map revealed.'); }));
     const plr2 = row(pl);
     plr2.append(btn('Kill all enemies', () => say(`${dev.killAll()} enemies destroyed.`)),
-      btn('Defeat Pharaoh', () => say(dev.defeatPharaoh() ? 'The Pharaoh falls.' : 'No Pharaoh here.', false)));
+      btn('Defeat all Pharaohs', () => { const n = dev.defeatPharaoh(); say(n ? `${n} Pharaoh${n > 1 ? 's fall' : ' falls'}.` : 'No Pharaoh here.'); }));
 
     body.append(msgEl);
     refresh();
@@ -268,6 +313,10 @@ export function createDevPanel(game, root = document.body) {
     line('Floor:', i.inRun ? `${roman(i.floor + 1)} / ${roman(FLOORS)}` : '—');
     line('Gold:', fmt(i.gold));
     line('Weapon:', WEAPONS[i.weapon]?.name || i.weapon || '—');
+    if (i.inRun) {
+      line('Torch:', `${Math.round((i.oil / (i.maxOil || 1)) * 100)}%${i.infiniteLight ? ' (infinite)' : ''}${i.floorDark ? ' · dark floor' : ''}`);
+      if (i.pharaohCount || i.sphinxCount) line('Bosses:', `${i.pharaohCount} Pharaoh${i.pharaohCount === 1 ? '' : 's'}, ${i.sphinxCount} Sphinx${i.sphinxCount === 1 ? '' : 'es'}`);
+    }
     for (const r of refreshers) r(i);
   }
 

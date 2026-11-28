@@ -17,7 +17,7 @@ import { blessMods } from './blessings.js';
 import { loadFloor, updateExplored, updateDoorAndStairs } from './floor.js';
 import { updatePlayer } from './player.js';
 import { updateEnemies } from './enemies/index.js';
-import { updateBoss, bossDefeated } from './boss.js';
+import { updateBoss, bossDefeated, defeatAllPharaohs } from './boss.js';
 import { updateTraps } from './traps.js';
 import { updatePickups } from './pickups.js';
 import { updatePots } from './pots.js';
@@ -37,6 +37,9 @@ import { createSphinx } from './sphinx.js';
 import { killEnemy } from './combat.js';
 import { freeSpotNear } from './grid.js';
 import { darkFloors } from '../world/generate.js';
+import { BLESSING_KINDS } from './blessings.js';
+import { snapCamera } from './camera.js';
+import { defeatAllSphinxes } from './sphinx.js';
 
 const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 
@@ -47,7 +50,8 @@ const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 export function createGame({ renderer, models, input, hud, audio, menu = false }) {
   const g = createContext({ renderer, models, input, hud, audio });
   g.menu = menu;
-  g.dev = { open: false, god: false }; // dev panel (ui/devpanel.js)
+  g.dev = { open: false, god: false, noclip: false, infiniteLight: false }; // dev panel (ui/devpanel.js)
+  g.darkOverride = {}; // dev panel: 'runSeed:floor' -> true (dark) / false (lit)
   const frameBuilder = createFrameBuilder();
   const hudBuilder = createHudStateBuilder();
 
@@ -331,11 +335,25 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     const p = g.player;
     return freeSpotNear(g, p.x, p.z, r);
   }
+  const darkList = () => {
+    if (g.runSeed == null) return [];
+    const out = [];
+    for (let i = 0; i < FLOOR_COUNT; i++) {
+      const ov = g.darkOverride[g.runSeed + ':' + i];
+      if (ov == null ? darkFloors(g.runSeed).includes(i) : ov) out.push(i);
+    }
+    return out;
+  };
   const dev = {
     info: () => ({
       screen: g.screen, pyramid: g.pyramid, ruler: pharaohFor(g.pyramid).name, floor: g.floorIndex,
       gold: g.save ? g.save.gold : 0, weapon: inRun() ? g.player.weapon : g.save?.equipped,
-      owned: g.save ? g.save.owned.slice() : [], god: g.dev.god, inRun: inRun(), dark: g.runSeed != null ? darkFloors(g.runSeed) : [],
+      owned: g.save ? g.save.owned.slice() : [], god: g.dev.god, inRun: inRun(), dark: darkList(),
+      noclip: g.dev.noclip, infiniteLight: g.dev.infiniteLight, floorDark: !!(g.floor && g.floor.dark),
+      oil: g.player ? g.player.oil : 0, maxOil: g.player ? g.player.maxOil : 0,
+      bless: g.player ? { ...g.player.bless } : {},
+      pharaohCount: g.enemies.filter((e) => e.type === 'pharaoh' && e.state !== 'dying' && e.state !== 'gone').length,
+      sphinxCount: g.enemies.filter((e) => e.type === 'sphinx' && !e.dead && e.state !== 'dying').length,
       enemies: g.enemies.filter((e) => !e.dead).length,
     }),
     setOpen: (on) => { g.dev.open = !!on; },
@@ -373,8 +391,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     },
     spawnPharaoh: (key) => {
       ensureRun();
-      // only one Pharaoh at a time: the new one replaces any other
-      if (g.boss) { const i = g.enemies.indexOf(g.boss); if (i >= 0) g.enemies.splice(i, 1); g.boss = null; }
+      // any number of Pharaohs: each new one joins the others (the newest one leads the health bar)
       const s = nearPlayer(4.5);
       createBoss(g, s.x, s.z, key || pharaohFor(g.pyramid), { awake: true });
       return true;
@@ -384,15 +401,49 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     revealMap: () => { if (g.explored) g.explored.fill(1); },
     spawnSphinx: () => {
       ensureRun();
-      if (g.guardian && !g.guardian.dead) { const old = g.guardian; g.enemies = g.enemies.filter((e) => e !== old); }
       const s = nearPlayer(4.5);
       createSphinx(g, s.x, s.z, { awake: true, facing: Math.atan2(g.player.x - s.x, g.player.z - s.z) });
       return true;
     },
-    defeatSphinx: () => { const e = g.guardian; if (e && !e.dead && e.state !== 'dying') { e.hittable = true; e.hp = 0; killEnemy(g, e); return true; } return false; },
+    defeatSphinx: () => defeatAllSphinxes(g),
     killAll: () => { let n = 0; for (const e of g.enemies) if (!e.dead && !e.isBoss && !e.heavy) { killEnemy(g, e); n++; } return n; },
-    defeatPharaoh: () => { const b = g.boss; if (b && b.state !== 'gone' && b.state !== 'dying') { b.hittable = true; b.hp = 0; killEnemy(g, b); return true; } return false; },
+    defeatPharaoh: () => defeatAllPharaohs(g),
     toggleGod: () => (g.dev.god = !g.dev.god),
+    toggleNoclip: () => (g.dev.noclip = !g.dev.noclip),
+    toggleInfiniteLight: () => { g.dev.infiniteLight = !g.dev.infiniteLight; if (g.dev.infiniteLight && g.player) g.player.oil = g.player.maxOil; return g.dev.infiniteLight; },
+    /** Set the torch's oil to a percentage of a full torch (0 to 100). */
+    setOil: (pct) => {
+      const p = g.player; if (!p) return false;
+      p.oil = Math.max(0, Math.min(1, (Number(pct) || 0) / 100)) * p.maxOil;
+      p.darkT = 0; p.lowWarned = false;
+      return true;
+    },
+    /** Make the current floor dark (or lit) and reload it; you stay where you are. */
+    setFloorDark: (on) => {
+      if (!inRun()) return false;
+      const p = g.player, x = p.x, z = p.z, hp = p.hp, oil = p.oil, key = p.hasKey, i = g.floorIndex;
+      g.darkOverride[g.runSeed + ':' + i] = !!on;
+      jumpTo(i);
+      p.x = x; p.z = z; p.hp = hp; p.hasKey = key;
+      if (!on) p.oil = oil; // a dark floor hands you a full torch; going back to light keeps what you had
+      snapCamera(g, p.x, p.z);
+      g.screenTime = 99; // skip the floor title card
+      message(g, on ? 'Dev: this floor is now dark.' : 'Dev: this floor is lit again.');
+      return true;
+    },
+    /** Set a blessing's level (0 removes it). */
+    setBlessing: (kind, n) => {
+      const p = g.player; if (!p || !BLESSINGS[kind]) return false;
+      const def = BLESSINGS[kind], was = p.bless[kind] || 0;
+      n = Math.max(0, Math.min(def.max, n | 0));
+      if (n) p.bless[kind] = n; else delete p.bless[kind];
+      if (kind === 'vigor') { p.maxHp += (n - was) * def.hp; p.hp = Math.max(1, Math.min(p.maxHp, p.hp + Math.max(0, n - was) * def.hp)); }
+      if (kind === 'endurance') { p.maxStamina = SPRINT.max * blessMods(p).stamina; p.stamina = Math.min(p.stamina, p.maxStamina); }
+      return true;
+    },
+    clearBlessings: () => { for (const k of BLESSING_KINDS) dev.setBlessing(k, 0); },
+    maxBlessings: () => { for (const k of BLESSING_KINDS) dev.setBlessing(k, BLESSINGS[k].max); },
+    blessings: () => BLESSING_KINDS.map((k) => ({ key: k, name: BLESSINGS[k].name.replace('Blessing of the ', '').replace('Blessing of ', ''), max: BLESSINGS[k].max })),
     pharaohs: () => PHARAOHS.map((p) => ({ key: p.key, name: p.name, epithet: p.epithet, twist: p.twist })),
   };
 

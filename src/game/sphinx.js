@@ -12,6 +12,7 @@ import { makeEnemy, sense, steerTo, slowDown, moveEnemy, facePlayer, faceVelocit
 import { spawnShot, spawnRing, spawnStrike, clearProjectiles } from './projectiles.js';
 import { message, sfx, shake, addScore, addGold, persist, lightFlash } from './state.js';
 import { COLORS } from './particles.js';
+import { killEnemy } from './combat.js';
 import { cellCenter, toCell, inRoom } from './grid.js';
 
 const NAME = 'The Great Sphinx';
@@ -250,10 +251,18 @@ function updateDeath(g, e, dt) {
 
 /** The guardian's HUD bar (when no Pharaoh is about). */
 export function sphinxHud(g) {
-  const e = g.guardian;
-  if (!e || !e.awake || e.dead || e.state === 'dying') return null;
+  const live = (m) => m && m.type === 'sphinx' && m.awake && !m.dead && m.state !== 'dying';
+  const e = live(g.guardian) ? g.guardian : g.enemies.find(live);
+  if (!e) return null;
   return { name: NAME, hp: Math.max(0, e.hp), maxHp: e.maxHp };
 }
 
 /** True while a living guardian still bars the stairs. */
-export const guardianAlive = (g) => !!g.guardian && !g.guardian.dead;
+export const guardianAlive = (g) => g.enemies.some((e) => e.type === 'sphinx' && !e.dead);
+
+/** Dev panel: every Sphinx still standing crumbles. */
+export function defeatAllSphinxes(g) {
+  let n = 0;
+  for (const e of g.enemies) if (e.type === 'sphinx' && !e.dead && e.state !== 'dying') { e.hittable = true; e.hp = 0; killEnemy(g, e); n++; }
+  return n;
+}

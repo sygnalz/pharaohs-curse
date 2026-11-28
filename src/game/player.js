@@ -96,11 +96,17 @@ export function updatePlayer(g, dt) {
   // knockback decays separately so it doesn't fight the stick
   const kd = Math.exp(-10 * dt);
   p.kx *= kd; p.kz *= kd;
-  const r = moveCircle(g.floor, p.x, p.z, (p.vx + p.kx) * dt, (p.vz + p.kz) * dt, PLAYER.radius);
-  if (Number.isFinite(r.x) && Number.isFinite(r.z)) { p.x = r.x; p.z = r.z; }
-  // pots: a dash smashes through them, otherwise they're small obstacles
-  if (p.dashT > 0 || Math.hypot(p.vx, p.vz) > DASH.speed * 0.5) dashThroughPots(g, p);
-  pushOutOfPots(g, p, PLAYER.radius);
+  if (g.dev && g.dev.noclip) {
+    // dev panel: walk straight through walls (kept inside the floor's outer edge)
+    p.x = clamp(p.x + (p.vx + p.kx) * dt, CELL * 0.5, (g.floor.w - 0.5) * CELL);
+    p.z = clamp(p.z + (p.vz + p.kz) * dt, CELL * 0.5, (g.floor.h - 0.5) * CELL);
+  } else {
+    const r = moveCircle(g.floor, p.x, p.z, (p.vx + p.kx) * dt, (p.vz + p.kz) * dt, PLAYER.radius);
+    if (Number.isFinite(r.x) && Number.isFinite(r.z)) { p.x = r.x; p.z = r.z; }
+    // pots: a dash smashes through them, otherwise they're small obstacles
+    if (p.dashT > 0 || Math.hypot(p.vx, p.vz) > DASH.speed * 0.5) dashThroughPots(g, p);
+    pushOutOfPots(g, p, PLAYER.radius);
+  }
 
   const spd = Math.hypot(p.vx, p.vz);
   p.moveAmt = clamp(spd / PLAYER.speed, 0, 1);
@@ -360,6 +366,7 @@ function updateOil(g, p, dt) {
     p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * (g.floor.dark ? TORCH.darkFloorBurn : 1) * dt);
   }
   p.oil = clamp(p.oil, 0, p.maxOil);
+  if (g.dev && g.dev.infiniteLight) p.oil = p.maxOil; // dev panel: the torch never burns down
 
   const frac = p.oil / p.maxOil;
   if (!p.lowWarned && frac < TORCH.lowFrac && p.oil > 0) {

@@ -27,7 +27,8 @@ const DOOR_OPEN_TIME = 1.3;
 
 export function loadFloor(g, index) {
   unloadFloorMeshes(g);
-  const floor = generateFloor(g.runSeed, index, pyramidTheme(g.pyramid || 1, index));
+  const ov = g.darkOverride && g.darkOverride[g.runSeed + ':' + index];
+  const floor = generateFloor(g.runSeed, index, pyramidTheme(g.pyramid || 1, index), ov == null ? null : ov);
   g.floor = floor;
   g.floorIndex = index;
   g.floorTime = 0;

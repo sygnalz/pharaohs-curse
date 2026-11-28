@@ -49,15 +49,22 @@ export function createBoss(g, x, z, ruler, { awake = false } = {}) {
   return e;
 }
 
-function playerInChamber(g) {
+function playerInChamber(g, e) {
   const p = g.player;
   if (g.tombRoom && inRoom(g.tombRoom, toCell(p.x), toCell(p.z))) return true;
-  return g.boss.dist < 7 && g.boss.los; // fallback if the room rect is unavailable
+  return e.dist < 7 && e.los; // fallback if the room rect is unavailable
 }
 
+/** Every Pharaoh on the floor (the dev panel can spawn any number of them). */
+const pharaohs = (g) => g.enemies.filter((e) => e.type === 'pharaoh');
+const fighting = (e) => e.state !== 'dying' && e.state !== 'gone';
+
 export function updateBoss(g, dt) {
-  const e = g.boss;
-  if (!e || e.state === 'gone') return;
+  for (const e of pharaohs(g)) updateOne(g, e, dt);
+}
+
+function updateOne(g, e, dt) {
+  if (e.state === 'gone') return;
   tickTimers(e, dt);
   sense(g, e, dt);
   const p = g.player;
@@ -65,7 +72,7 @@ export function updateBoss(g, dt) {
 
   switch (e.state) {
     case 'dormant':
-      if (!p.dead && playerInChamber(g)) wake(g, e);
+      if (!p.dead && playerInChamber(g, e)) wake(g, e);
       return;
     case 'waking':
       facePlayer(g, e, dt, 2);
@@ -263,9 +270,11 @@ function startDeath(g, e) {
   e.hittable = false;
   setState(e, 'dying');
   e.hp = 0;
-  // the curse breaks: every servant crumbles with its master
-  for (const m of g.enemies) if (m !== e && !m.dead) killEnemy(g, m);
-  clearProjectiles(g);
+  // the curse breaks: every servant crumbles with its master (once no other Pharaoh still stands)
+  if (!g.enemies.some((m) => m !== e && m.type === 'pharaoh' && fighting(m))) {
+    for (const m of g.enemies) if (m !== e && !m.dead && m.state !== 'dying') killEnemy(g, m);
+    clearProjectiles(g);
+  }
   sfx(g, 'bossRoar', e.x, e.z, 1, 0.7);
   shake(g, 1);
   message(g, `${e.name} crumbles to dust!`);
@@ -297,8 +306,11 @@ function updateDeath(g, e, dt) {
 }
 
 export function drawBoss(g, out, takeMat, anim) {
-  const e = g.boss;
-  if (!e || e.state === 'gone') return;
+  for (const e of pharaohs(g)) drawOne(g, e, out, takeMat, anim);
+}
+
+function drawOne(g, e, out, takeMat, anim) {
+  if (e.state === 'gone') return;
   anim.t = e.animT;
   anim.move = e.move;
   anim.attack = e.attack;
@@ -316,8 +328,11 @@ export function drawBoss(g, out, takeMat, anim) {
 }
 
 export function bossLights(g, push) {
-  const e = g.boss;
-  if (!e || e.state === 'gone' || e.state === 'dormant') return;
+  for (const e of pharaohs(g)) oneLight(g, e, push);
+}
+
+function oneLight(g, e, push) {
+  if (e.state === 'gone' || e.state === 'dormant') return;
   if (e.state === 'dying') {
     // gold light floods the chamber as the curse lifts
     const k = Math.min(1, e.stateT / BOSS.deathTime);
@@ -328,10 +343,19 @@ export function bossLights(g, push) {
 }
 
 export function bossHud(g) {
-  const e = g.boss;
-  if (!e || !e.awake || e.state === 'gone') return null;
+  let e = g.boss;
+  if (!e || !e.awake || e.state === 'gone') e = pharaohs(g).find((m) => m.awake && m.state !== 'gone');
+  if (!e) return null;
   return { name: `Pharaoh ${e.name}`, hp: Math.max(0, e.hp), maxHp: e.maxHp };
 }
 
 // tiny helper so callers can ask whether the boss fight is over
-export const bossDefeated = (g) => !!g.boss && g.boss.state === 'gone';
+// (with several Pharaohs, the fight is over once the last of them is gone)
+export const bossDefeated = (g) => !!g.boss && pharaohs(g).every((e) => e.state === 'gone');
+
+/** Dev panel: strike down every Pharaoh still standing. */
+export function defeatAllPharaohs(g) {
+  let n = 0;
+  for (const e of pharaohs(g)) if (fighting(e)) { e.hittable = true; e.hp = 0; killEnemy(g, e); n++; }
+  return n;
+}

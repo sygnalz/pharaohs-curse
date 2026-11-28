@@ -451,17 +451,18 @@ function transformLayout(ctx, flipX, flipZ, transpose) {
 const MAX_ATTEMPTS = 8;
 
 /** theme (optional): the colour theme to use instead of the default for this floor. */
-export function generateFloor(runSeed, floorIndex, theme = null) {
+/** dark (optional): true / false forces the floor dark or lit (dev panel); otherwise the run seed decides. */
+export function generateFloor(runSeed, floorIndex, theme = null, dark = null) {
   // A layout is rejected (and re-rolled deterministically) if a hall ended up
   // on the only route to the door; the last attempts skip halls entirely.
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-    const f = buildFloor(runSeed, floorIndex, attempt, attempt < MAX_ATTEMPTS - 2, theme);
+    const f = buildFloor(runSeed, floorIndex, attempt, attempt < MAX_ATTEMPTS - 2, theme, dark);
     if (f) return f;
   }
   throw new Error(`generateFloor: no valid layout for seed ${runSeed} floor ${floorIndex}`);
 }
 
-function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
+function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn, darkIn = null) {
   const seed = deriveSeed(runSeed, floorIndex);
   const rng = new Rng(attempt ? deriveSeed(seed, 100 + attempt) : seed);
   const N = SIZES[Math.min(floorIndex, SIZES.length - 1)];
@@ -1268,7 +1269,7 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     sphinx,
     theme,
   };
-  if (isDarkFloor(runSeed, floorIndex)) darken(out);
+  if (darkIn != null ? darkIn : isDarkFloor(runSeed, floorIndex)) darken(out);
   return out;
 }
 

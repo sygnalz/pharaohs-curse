@@ -103,9 +103,13 @@ doesn't hurt you just by being close. The fight lives in `src/game/sphinx.js`.
 ## Dev panel
 Click or tap the top-left corner of the screen (over the first heart) and
 enter the code on the keypad. The panel freezes the game and lets you change
-gold, give and equip weapons, jump to any floor or pyramid, spawn any enemy
-or any pharaoh, and toggle god mode. The code is in the page source, so it's
-a testing convenience, not a lock.
+gold, give and equip weapons, jump to any floor or pyramid, spawn any enemy,
+and spawn as many Pharaohs and Great Sphinxes as you like (they stack; beating
+the last Pharaoh standing ends the pyramid). It also sets the torch to any
+percentage or makes it infinite, switches the current floor between dark and
+lit, raises, lowers or clears each blessing, and toggles god mode and noclip
+(walk through walls). The code is in the page source, so it's a testing
+convenience, not a lock.
 
 The panel also has a dev-only weapon, **Pharaoh's Staff**, that is never sold
 in the shop. It deals 500 damage per hit. Right-click (or R / the throw button)
