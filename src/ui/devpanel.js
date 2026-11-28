@@ -210,8 +210,9 @@ export function createDevPanel(game, root = document.body) {
     for (let i = 0; i < FLOORS; i++) {
       const b = btn(roman(i + 1), () => { dev.gotoFloor(i); say(`Floor ${roman(i + 1)}.`); });
       fr.append(b);
-      refreshers.push((info) => b.classList.toggle('dv-on', info.inRun && info.floor === i));
+      refreshers.push((info) => { b.classList.toggle('dv-on', info.inRun && info.floor === i); b.textContent = roman(i + 1) + ((info.dark || []).includes(i) ? ' (dark)' : ''); });
     }
+    fl.append(h('div', 'dv-sub', 'Two floors in each pyramid are dark: no braziers, torches or oil.'));
 
     // pyramids
     const py = section(body, 'Pyramid');
@@ -232,10 +233,6 @@ export function createDevPanel(game, root = document.body) {
     er.append(spawnBtn('Mummy', 'mummy'), spawnBtn('Bat', 'bat'), spawnBtn('Scarab', 'scarab'), spawnBtn('Cobra', 'cobra'), spawnBtn('Dog statue', 'dog'), spawnBtn('Cat statue', 'cat'));
     const er2 = row(en);
     for (const el of ['fire', 'water', 'sand', 'storm']) er2.append(spawnBtn(`${el[0].toUpperCase()}${el.slice(1)} spirit`, 'spirit', el));
-    en.append(h('div', 'dv-sub', 'Floor creatures (each lives on one floor):'));
-    const er3 = row(en);
-    er3.append(spawnBtn('Scorpion (1)', 'scorpion'), spawnBtn('Embalmer priest (2)', 'priest'), spawnBtn('Locust swarm (3)', 'locusts'), spawnBtn('Crocodile (4)', 'croc'),
-      spawnBtn('Bennu (5)', 'bennu'), spawnBtn('Golden ushabti (6)', 'ushabti'), spawnBtn('Anubis sentinel (7)', 'anubis'));
 
     // pharaohs
     const ph = section(body, 'Spawn a Pharaoh (awake, replaces any other)');

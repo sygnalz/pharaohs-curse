@@ -136,7 +136,12 @@ for (let s = 0; s < SEEDS; s++) {
       const c = cellAt(f, l.x, l.z);
       check(walkable(f, c.gx, c.gz), `${tag} light ${l.kind} inside wall`);
     }
-    check(f.lights.some((l) => l.kind === 'brazier'), `${tag} no braziers`);
+    if (f.dark) {
+      // dark floors: nothing lights the way but your torch (and the key's faint glow)
+      check(!f.lights.some((l) => l.kind !== 'glow') && f.lights.length <= 1, `${tag} dark floor has lights`);
+      check(!f.props.some((p) => p.type === 'brazier' || p.type === 'sconce'), `${tag} dark floor has braziers/sconces`);
+      check(!f.pickups.some((p) => p.type === 'oil'), `${tag} dark floor has oil`);
+    } else check(f.lights.some((l) => l.kind === 'brazier'), `${tag} no braziers`);
 
     // --- Halls ---------------------------------------------------------------
     const halls = f.rooms.filter((r) => r.kind === 'hall');
@@ -165,7 +170,7 @@ for (let s = 0; s < SEEDS; s++) {
         check(cells.every(inside), `${tag} hall interior split`);
       }
       const nBraziers = f.lights.filter((l) => l.kind === 'brazier' && inBox(r, Math.floor(l.x / TILE), Math.floor(l.z / TILE))).length;
-      check(nBraziers >= 2 && nBraziers <= 4, `${tag} hall braziers ${nBraziers}`);
+      check(f.dark ? nBraziers === 0 : nBraziers >= 2 && nBraziers <= 4, `${tag} hall braziers ${nBraziers}`);
       check(f.props.some((p) => HALL_PROPS.has(p.type) && inBox(r, Math.floor(p.x / TILE), Math.floor(p.z / TILE))), `${tag} empty hall`);
       if (s < 15 && cells.length > 1) {
         const a = cells[0], b = cells[cells.length - 1];

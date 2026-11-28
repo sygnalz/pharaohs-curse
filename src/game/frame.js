@@ -17,6 +17,8 @@ import { COLORS } from './particles.js';
 import { drawCutscene, inPlace } from './cutscene.js';
 import { drawRitual, ritualLights } from './ritual.js';
 
+const DARK_SKY = [0, 0, 0], DARK_GROUND = [0, 0, 0]; // dimmed ambient on dark floors
+
 const IDENTITY = mat4();
 
 export function createFrameBuilder() {
@@ -105,8 +107,14 @@ export function createFrameBuilder() {
       buildLights(g, theme);
     }
 
+    // dark floors: almost no ambient light either, only what your torch reaches
+    const dk = g.floor && g.floor.dark && g.screen !== 'title' ? 0.35 : 1;
     frame.ambient.sky = theme.sky;
     frame.ambient.ground = theme.ground;
+    if (dk < 1) {
+      for (let i = 0; i < 3; i++) { DARK_SKY[i] = theme.sky[i] * dk; DARK_GROUND[i] = theme.ground[i] * dk; }
+      frame.ambient.sky = DARK_SKY; frame.ambient.ground = DARK_GROUND;
+    }
 
     // dusty warm fog tinted by the floor theme; thicker in the sandstorm and in the dark
     const storm = g.sandstorm || 0;

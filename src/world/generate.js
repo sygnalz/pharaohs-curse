@@ -10,6 +10,17 @@ import { Rng, deriveSeed } from '../core/rng.js';
 import { THEMES } from '../core/materials.js';
 
 export const TILE = 2;
+
+/**
+ * Dark floors: two per pyramid, picked from floors 2, 3, 5 and 6 (never the
+ * first floor, the Sphinx's floor or the Pharaoh's tomb). They have no
+ * braziers, wall torches, relic glows or oil flasks: only your own torch.
+ */
+export const DARK_CANDIDATES = [1, 2, 4, 5];
+export function darkFloors(runSeed) {
+  return new Rng(deriveSeed(runSeed, 777)).shuffle(DARK_CANDIDATES.slice()).slice(0, 2).sort((a, b) => a - b);
+}
+export const isDarkFloor = (runSeed, floorIndex) => darkFloors(runSeed).includes(floorIndex);
 export const CELL = { WALL: 0, FLOOR: 1, DOOR: 2, STAIRS: 3, START: 4, PIT: 5 };
 
 const SIZES = [41, 37, 33, 29, 25, 23, 21];
@@ -1056,22 +1067,6 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
       mark(c[0], c[1]);
     }
   }
-  // One creature unique to each floor: scorpions in the galleries, embalmer
-  // priests, locust swarms in the roosts, crocodiles by the Nile chamber,
-  // Bennu firebirds in the sanctum, golden ushabtis, Anubis sentinels in the tomb.
-  const FLOOR_BEAST = [['scorpion', 3], ['priest', 3], ['locusts', 4], ['croc', 3], ['bennu', 4], ['ushabti', 3], ['anubis', 4]][Math.min(f, 6)];
-  {
-    const [type, n] = FLOOR_BEAST;
-    const nBeasts = scaled(n);
-    for (let i = 0; i < nBeasts; i++) {
-      // the big walkers keep to the rooms; the swarms and flyers go anywhere
-      const roomy = type !== 'locusts' && type !== 'bennu';
-      const c = (roomy && pickCell((x, z) => spawnOk(x, z) && inRoom(x, z) && roomAt(x, z).kind !== 'start')) || pickCell(spawnOk);
-      if (!c) break;
-      spawns.push({ type, gx: c[0], gz: c[1], element: null, sleeping: false });
-      mark(c[0], c[1]);
-    }
-  }
 
   // --- 8. Traps -------------------------------------------------------------
   const shooterUsed = new Set();
@@ -1252,7 +1247,7 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
 
   // --- Output ---------------------------------------------------------------
   const rooms = ctx.rooms.filter((r) => r.cells.length).map((r) => ({ x: r.x, z: r.z, w: r.w, h: r.h, kind: r.kind, shape: r.shape }));
-  return {
+  const out = {
     index: floorIndex,
     seed,
     w: N,
@@ -1273,4 +1268,15 @@ function buildFloor(runSeed, floorIndex, attempt, allowHalls, themeIn) {
     sphinx,
     theme,
   };
+  if (isDarkFloor(runSeed, floorIndex)) darken(out);
+  return out;
+}
+
+/** Strip every light source but the scarab key's faint glow (the layout itself is unchanged). */
+function darken(f) {
+  f.dark = true;
+  f.lights = f.lights.filter((l) => l.kind === 'glow' && Math.hypot(l.x - (f.key.gx + 0.5) * TILE, l.z - (f.key.gz + 0.5) * TILE) < 0.1);
+  for (const l of f.lights) { l.intensity *= 0.6; l.range *= 0.7; }
+  f.props = f.props.filter((p) => p.type !== 'brazier' && p.type !== 'sconce');
+  f.pickups = f.pickups.filter((p) => p.type !== 'oil');
 }

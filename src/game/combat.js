@@ -48,6 +48,7 @@ function rebirth(g) {
   shake(g, 0.6);
   lightFlash(g, p.x, 1.5, p.z, [1.6, 3, 1.4], 8, 12, 1.4);
   g.particles.burst(p.x, 1, p.z, 60, 4.5, 1.4, 0.1, [0.9, 2.4, 1.2], { up: 1.6, drag: 1.4 });
+  if (g.floor && g.floor.dark && p.oil < p.maxOil * 0.3) p.oil = p.maxOil * 0.3; // its light rekindles the torch
   message(g, 'The Ankh of Rebirth shatters. You rise again!');
   sfx(g, 'blessing', p.x, p.z);
 }
@@ -67,7 +68,6 @@ export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   if (e.state === 'dormant') return false; // sleeping bosses ignore stray arrows
   if (e.state === 'statue' || (e.hittable === false && e.state === 'wake' && e.model !== e.type)) { wakeEnemy(g, e); return false; } // stone: a hit only wakes it
   if (e.sleeping) wakeEnemy(g, e);
-  if (e.armor) { amount *= 1 - e.armor; g.particles.burst(e.x, e.y + e.height * 0.6, e.z, 5, 3, 0.25, 0.05, COLORS.gold, { up: 0.5, gravity: 6 }); } // gilded: blows glance off
   e.hp -= amount;
   e.flash = 1;
   e.hurtT = 1;
@@ -82,12 +82,6 @@ export function damageEnemy(g, e, amount, dirX = 0, dirZ = 0, knock = 0) {
   return true;
 }
 
-// death puffs for the floor creatures
-const PUFF = {
-  scorpion: [COLORS.chitin, COLORS.sand], priest: [COLORS.bandage, COLORS.natron], locusts: [COLORS.locust, COLORS.dust],
-  croc: [COLORS.scale, COLORS.water], bennu: [COLORS.fire, COLORS.ember], ushabti: [COLORS.gold, COLORS.dust], anubis: [COLORS.shadow, COLORS.gold],
-};
-
 export function killEnemy(g, e) {
   if (e.dead) return;
   e.dead = true;
@@ -98,7 +92,6 @@ export function killEnemy(g, e) {
       : e.type === 'scarab' ? [COLORS.scarab, COLORS.sand]
         : e.type === 'cobra' ? [COLORS.venom, COLORS.sand]
           : e.type === 'dog' || e.type === 'cat' ? [COLORS.dust, COLORS.stone]
-          : PUFF[e.type] ? PUFF[e.type]
         : [ELEMENT_COLOR[e.element] || COLORS.spark, COLORS.dust];
   const y = e.y + e.height * 0.5;
   g.particles.burst(e.x, y, e.z, 16, 2.5, 0.9, 0.22, puff[0], { a: 0.8, drag: 3, up: 0.8, sizeEnd: 0.4 });

@@ -29,14 +29,14 @@ const renderer = {
 const models = createModels(renderer);
 const matFields = Object.keys(MATERIALS.sandstoneFloor); // color roughness metalness emissive pattern blend
 const names = ['player', 'mummy', 'bat', 'scarab', 'cobra', 'sphinx', 'dog', 'dog_statue', 'cat', 'cat_statue', 'spirit_fire', 'spirit_water', 'spirit_sand', 'spirit_storm',
-  'pharaoh', 'pharaoh_khufu', 'pharaoh_djoser', 'pharaoh_hatshepsut', 'pharaoh_akhenaten', 'pharaoh_tutankhamun', 'pharaoh_ramesses', 'key', 'door', 'arrow', 'jar', 'oil', 'treasure', 'orb', 'sarcophagus_lid', 'pot', 'heart', 'scorpion', 'priest', 'locusts', 'croc', 'bennu', 'ushabti', 'anubis'];
+  'pharaoh', 'pharaoh_khufu', 'pharaoh_djoser', 'pharaoh_hatshepsut', 'pharaoh_akhenaten', 'pharaoh_tutankhamun', 'pharaoh_ramesses', 'key', 'door', 'arrow', 'jar', 'oil', 'treasure', 'orb', 'sarcophagus_lid', 'pot', 'heart'];
 
 for (const n of names) if (!models.has(n)) fail(`missing model ${n}`);
 if (models.has('nope')) fail('has() true for unknown');
 if (models.draw('nope', mat4FromTRS(new Float32Array(16), 0, 0, 0), {}, []) !== 0) fail('unknown model drew');
 
 const states = ['', 'idle', 'run', 'attack1', 'attack2', 'attack3', 'dash', 'dead', 'sleep', 'rise', 'crumble', 'windup', 'lunge', 'recover',
-  'slamWind', 'orbWind', 'summon', 'cast', 'closed', 'open', 'phase2', 'phase3', 'opening', 'wind', 'sting', 'throw', 'flee', 'bite', 'dive', 'slam', 'thrust', 'sink', 'bogus-state',
+  'slamWind', 'orbWind', 'summon', 'cast', 'closed', 'open', 'phase2', 'phase3', 'opening', 'bogus-state',
   'fire', 'water', 'sand', 'storm', 'curse', 'wake', 'walk', 'lurch', 'chase', 'attack', 'v0', 'v1', 'v2'];
 const anims = [];
 for (const t of [0, 0.37, 1.9, 12.345]) {

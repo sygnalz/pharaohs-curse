@@ -357,23 +357,24 @@ function updateOil(g, p, dt) {
     p.oil -= TORCH.burn * TORCH.nearBurn * dt;
   } else {
     p.refilling = false;
-    p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * dt);
+    p.oil = Math.max(0, p.oil - TORCH.burn * blessMods(p).burn * (g.floor.dark ? TORCH.darkFloorBurn : 1) * dt);
   }
   p.oil = clamp(p.oil, 0, p.maxOil);
 
   const frac = p.oil / p.maxOil;
   if (!p.lowWarned && frac < TORCH.lowFrac && p.oil > 0) {
     p.lowWarned = true;
-    message(g, 'Your torch gutters... find a brazier.');
+    message(g, g.floor.dark ? 'Your torch gutters... find the way up, quickly!' : 'Your torch gutters... find a brazier.');
     sfx(g, 'torchLow', p.x, p.z);
   } else if (frac > TORCH.lowFrac + 0.1) p.lowWarned = false;
 
   if (p.oil <= 0) {
     p.darkT += dt;
-    if (p.darkT >= TORCH.darkInterval) {
+    const dark = g.floor.dark;
+    if (p.darkT >= (dark ? TORCH.darkFloorInterval : TORCH.darkInterval)) {
       p.darkT = 0;
       message(g, WHISPERS[(Math.random() * WHISPERS.length) | 0], 'dark', 5);
-      hurtPlayer(g, TORCH.darkDamage, { knock: false, ignoreInvuln: true });
+      hurtPlayer(g, dark ? TORCH.darkFloorDamage : TORCH.darkDamage, { knock: false, ignoreInvuln: true });
     }
   } else p.darkT = 0;
 }

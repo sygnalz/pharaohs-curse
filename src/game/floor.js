@@ -72,6 +72,12 @@ export function loadFloor(g, index) {
   setupMovingWalls(g); // after blessings so walls avoid them
   snapCamera(g, g.player.x, g.player.z);
   updateExplored(g, 1);
+  if (floor.dark) {
+    // no light at all on this floor: you set off with a full torch and must find the way up before it burns out
+    g.player.oil = g.player.maxOil;
+    g.player.darkT = 0;
+    message(g, 'This floor lies in total darkness. No braziers, no oil. Find the way up before your torch burns out!', 'darkFloor', 6);
+  }
 }
 
 export function unloadFloorMeshes(g) {

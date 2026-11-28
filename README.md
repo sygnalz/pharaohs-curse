@@ -32,6 +32,13 @@ Your torch burns oil. Its light dims and closes in as the flame bar drops;
 when the oil runs out the torch goes out entirely and the dark starts to
 hurt. Stand near a brazier (or drink an oil flask) to refill and relight it.
 
+**Dark floors.** Two floors in every pyramid (picked at random from floors
+2, 3, 5 and 6) lie in total darkness: no braziers, no wall torches, no oil
+flasks, only the scarab key's faint glow. You arrive with a full torch, and it
+burns half as fast there, but there is no way to refill it: find the key and
+get up the stairs before the flame bar runs out. If it does, the dark takes
+2 hearts every second until you die. The dev panel marks them "(dark)".
+
 Sprinting drains the stamina bar at the bottom of the screen; when it runs
 dry you slow down until it has partly refilled. Clearing a floor restores
 3 HP, and reaching floor 7 restores all of it. Glowing ankhs are
@@ -83,18 +90,6 @@ Besides mummies, bats, scarabs and elemental spirits, the tombs hold:
   sit on low plinths and can't be harmed. Walk close (or hit one) and the stone
   cracks away. The hound crouches, then pounces. The cat weaves in, then
   pounces or rakes twice.
-
-Each floor also has a creature found nowhere else in the pyramid:
-
-| Floor | Creature | What it does |
-|---|---|---|
-| 1 | Giant scorpion | Arches its tail back, then stings forward. The venom slows you. |
-| 2 | Embalmer priest | Wears an Anubis mask and keeps its distance, backing away if you close in. Lobs natron flasks that burst on a marked circle and slow you. |
-| 3 | Locust swarm | A buzzing cloud that drifts after you and bites every second while it covers you. |
-| 4 | Crocodile | Slow, and slow to turn, but it gapes its jaws and then lunges fast and far. Get beside it, not in front. |
-| 5 | Bennu firebird | Circles overhead, then dives in a straight line, leaving a trail of fire that flares up a moment later. |
-| 6 | Golden ushabti | Slow and armoured: your blows do half damage. It raises its arms and slams a marked circle in front of it. |
-| 7 | Anubis sentinel | A jackal-headed spearman with a long thrust. Every few seconds it sinks into shadow and rises behind you. |
 
 ## The Great Sphinx (floor 4)
 On floor 4 the stairs lie in a larger court guarded by the Great Sphinx, a

@@ -36,6 +36,7 @@ import { createBoss } from './boss.js';
 import { createSphinx } from './sphinx.js';
 import { killEnemy } from './combat.js';
 import { freeSpotNear } from './grid.js';
+import { darkFloors } from '../world/generate.js';
 
 const TRANSITION_TIME = 0.7; // fade-out on the stairs before the next floor
 
@@ -334,7 +335,7 @@ export function createGame({ renderer, models, input, hud, audio, menu = false }
     info: () => ({
       screen: g.screen, pyramid: g.pyramid, ruler: pharaohFor(g.pyramid).name, floor: g.floorIndex,
       gold: g.save ? g.save.gold : 0, weapon: inRun() ? g.player.weapon : g.save?.equipped,
-      owned: g.save ? g.save.owned.slice() : [], god: g.dev.god, inRun: inRun(),
+      owned: g.save ? g.save.owned.slice() : [], god: g.dev.god, inRun: inRun(), dark: g.runSeed != null ? darkFloors(g.runSeed) : [],
       enemies: g.enemies.filter((e) => !e.dead).length,
     }),
     setOpen: (on) => { g.dev.open = !!on; },

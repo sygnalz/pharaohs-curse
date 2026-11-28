@@ -29,7 +29,6 @@ import { buildMummy, buildPharaoh, buildSarcophagusLid } from './undead.js';
 import { buildBat, buildScarab } from './critters.js';
 import { buildCobra, buildGuardian, buildSphinx } from './beasts.js';
 import { buildRitualCircle, buildRitualBeam } from './ritual.js';
-import { buildScorpion, buildPriest, buildLocusts, buildCroc, buildBennu, buildUshabti, buildAnubis } from './floorbeasts.js';
 import { buildSpiritFire, buildSpiritWater, buildSpiritSand, buildSpiritStorm, buildOrb } from './spirits.js';
 import { buildKey, buildDoor, buildArrow, buildJar, buildOil, buildTreasure, buildPot, buildHeart } from './items.js';
 import { MAT } from './mats.js';
@@ -50,13 +49,6 @@ const BUILDERS = {
   scarab: buildScarab,
   cobra: buildCobra,
   sphinx: buildSphinx,
-  scorpion: buildScorpion,
-  priest: buildPriest,
-  locusts: buildLocusts,
-  croc: buildCroc,
-  bennu: buildBennu,
-  ushabti: buildUshabti,
-  anubis: buildAnubis,
   dog: () => buildGuardian('dog'),
   dog_statue: () => buildGuardian('dog', true),
   cat: () => buildGuardian('cat'),
