@@ -266,7 +266,10 @@ export function buildPlayer(weapon = 'khopesh') {
     P.rot('torch', -(armLx + torsoRx), 0, -armLz);
     // Flame flicker; trails back when running.
     const fl = 1 + 0.18 * Math.sin(t * 23) + 0.1 * Math.sin(t * 37 + 1);
-    P.scale('flame', 1 - 0.3 * (fl - 1), fl, 1 - 0.3 * (fl - 1));
+    // the flame shrinks with the oil and is gone when the torch is out
+    const fs = A.flame === undefined ? 1 : A.flame;
+    if (fs <= 0.02) P.hide('flame');
+    P.scale('flame', (1 - 0.3 * (fl - 1)) * fs, fl * fs, (1 - 0.3 * (fl - 1)) * fs);
     P.rot('flame', -0.3 * mv + 0.06 * Math.sin(t * 9), 0, 0.06 * Math.sin(t * 7));
   });
   return m;

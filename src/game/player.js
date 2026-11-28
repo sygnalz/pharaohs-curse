@@ -393,32 +393,64 @@ function updateTorchLight(g, dt) {
   const tx = p.x + c * 0.34 + s * 0.22, tz = p.z - s * 0.34 + c * 0.22;
   const frac = p.oil / p.maxOil;
   const flicker = 0.88 + 0.07 * Math.sin(t * 13.1) + 0.05 * Math.sin(t * 27.3 + 1.7) + 0.04 * (Math.random() - 0.5);
-  let range, intensity;
-  if (p.oil <= 0) { range = TORCH.emberRange; intensity = TORCH.emberIntensity * (0.7 + 0.3 * Math.sin(t * 5)); }
-  else {
-    range = TORCH.rangeEmpty + (TORCH.rangeFull - TORCH.rangeEmpty) * Math.sqrt(frac);
-    intensity = TORCH.intensityEmpty + (TORCH.intensityFull - TORCH.intensityEmpty) * frac;
-  }
-  if (p.dead) intensity *= 0.6;
+  // lit: 1 while burning, falls to 0 as the flame dies when the oil runs out, back up on a refill
+  const lit = p.oil > 0;
+  const was = p.torchLit === undefined ? 1 : p.torchLit;
+  p.torchLit = lit ? Math.min(1, was + dt / TORCH.relightTime) : Math.max(0, was - dt / TORCH.outTime);
   const L = p.torch;
   L.x = tx; L.y = TORCH.handHeight + p.y + (p.dead ? -1.3 : 0); L.z = tz;
-  L.range = range * (0.96 + 0.04 * flicker);
-  L.intensity = intensity * flicker;
-
-  // flame + embers; fewer when the oil is low
   const fy = L.y + 0.15;
-  const n = p.oil <= 0 ? (Math.random() < 0.3 ? 1 : 0) : (Math.random() < 0.5 + frac * 0.5 ? 2 : 1);
-  for (let k = 0; k < n; k++) {
-    const sz = (p.oil <= 0 ? 0.06 : 0.1 + frac * 0.06) * (0.7 + Math.random() * 0.6);
-    g.particles.spawn(tx + (Math.random() - 0.5) * 0.08, fy, tz + (Math.random() - 0.5) * 0.08,
-      (Math.random() - 0.5) * 0.3 - p.vx * 0.15, 1.1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3 - p.vz * 0.15,
-      0.28 + Math.random() * 0.15, sz, 0.02, ...COLORS.flame, 0.95, -0.5, 1.5);
+  if (lit && was <= 0 && !p.dead) {
+    // relit from a brazier or an oil flask: a little flare
+    g.particles.burst(tx, fy, tz, 10, 1.5, 0.35, 0.08, COLORS.flameCore, { up: 1.2 });
   }
-  if (Math.random() < 3 * dt + frac * 2 * dt) {
-    g.particles.spawn(tx, fy + 0.1, tz, (Math.random() - 0.5) * 0.8, 1.5 + Math.random(), (Math.random() - 0.5) * 0.8,
-      1 + Math.random(), 0.035, 0.015, ...COLORS.ember, 1, -0.2, 0.8);
+  if (!lit && was >= 1 && !p.dead) {
+    // the flame dies: a puff of smoke and a hiss
+    g.particles.burst(tx, fy, tz, 10, 0.6, 1.2, 0.12, SMOKE, { a: 0.5, up: 1.5, drag: 2, sizeEnd: 0.35 });
+    sfx(g, 'torchOut', p.x, p.z);
+    message(g, 'Your torch goes out. The dark closes in.', 'torchOut', 3);
+  }
+  // the light shrinks and dims steadily with the flame bar...
+  const f = TORCH.intensityEmpty + (TORCH.intensityFull - TORCH.intensityEmpty) * frac;
+  const r = TORCH.rangeEmpty + (TORCH.rangeFull - TORCH.rangeEmpty) * Math.pow(frac, 0.75);
+  const flame = (0.25 + 0.75 * Math.min(1, frac * 1.5)) * p.torchLit; // flame size for the model
+  p.torchFlame = flame;
+  if (p.torchLit > 0) {
+    // ...and fades to nothing as the flame dies
+    const k = p.torchLit;
+    L.color = k > 0.5 ? null : TORCH.darkColor;
+    L.range = (TORCH.darkRange + (r - TORCH.darkRange) * k) * (0.96 + 0.04 * flicker);
+    L.intensity = Math.max(f * k * flicker, TORCH.darkIntensity * (1 - k));
+  } else {
+    // out: no firelight at all, just a faint cold glow to see yourself by
+    L.color = TORCH.darkColor;
+    L.range = TORCH.darkRange;
+    L.intensity = TORCH.darkIntensity;
+  }
+  if (p.dead) L.intensity *= 0.6;
+
+  // flame + embers, fewer and smaller as the oil runs low; smoke once it's out
+  if (p.torchLit > 0) {
+    const n = Math.random() < 0.3 + frac * 0.7 ? 2 : 1;
+    for (let k = 0; k < n; k++) {
+      const sz = (0.05 + frac * 0.11) * p.torchLit * (0.7 + Math.random() * 0.6);
+      g.particles.spawn(tx + (Math.random() - 0.5) * 0.08, fy, tz + (Math.random() - 0.5) * 0.08,
+        (Math.random() - 0.5) * 0.3 - p.vx * 0.15, 1.1 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3 - p.vz * 0.15,
+        0.2 + frac * 0.12 + Math.random() * 0.15, sz, 0.02, ...COLORS.flame, 0.95, -0.5, 1.5);
+    }
+    if (Math.random() < 3 * dt + frac * 2 * dt) {
+      g.particles.spawn(tx, fy + 0.1, tz, (Math.random() - 0.5) * 0.8, 1.5 + Math.random(), (Math.random() - 0.5) * 0.8,
+        1 + Math.random(), 0.035, 0.015, ...COLORS.ember, 1, -0.2, 0.8);
+    }
+  } else if (Math.random() < 4 * dt) {
+    // a thin thread of smoke from the dead torch
+    g.particles.spawn(tx + (Math.random() - 0.5) * 0.05, fy - 0.05, tz + (Math.random() - 0.5) * 0.05,
+      (Math.random() - 0.5) * 0.15 - p.vx * 0.1, 0.5 + Math.random() * 0.3, (Math.random() - 0.5) * 0.15 - p.vz * 0.1,
+      1.4 + Math.random(), 0.05, 0.2, ...SMOKE, 0.35, -0.1, 1);
   }
 }
+
+const SMOKE = [0.32, 0.3, 0.28];
 
 /** Push the player's model draw. */
 export function drawPlayer(g, mat, anim, out) {
@@ -429,6 +461,7 @@ export function drawPlayer(g, mat, anim, out) {
   anim.attack = a.step >= 0 ? Math.min(1, a.t / a.dur) : 0;
   anim.hurt = p.hurtT;
   anim.state = p.dead ? 'dead' : p.dashT > 0 ? 'dash' : a.step >= 0 ? `attack${a.step + 1}` : p.moveAmt > 0.1 ? 'run' : 'idle';
+  anim.flame = p.torchFlame === undefined ? 1 : p.torchFlame;
   const cast = castPose(p);
   if (cast >= 0 && !p.dead && a.step < 0 && p.dashT <= 0) { anim.state = 'cast'; anim.attack = cast; }
   anim.unarmed = !!p.hatchet; // the hatchet is in the air
@@ -436,6 +469,7 @@ export function drawPlayer(g, mat, anim, out) {
   const model = weaponOf(p).model;
   g.models.draw(g.models.has && !g.models.has(model) ? 'player' : model, mat, anim, out);
   anim.unarmed = false;
+  anim.flame = undefined;
   // blink while invulnerable after a hit
   if (p.invuln > 0 && p.dashT <= 0 && !p.dead && Math.sin(g.worldTime * 40) > 0) highlightDraws(out, start, 0.6, null);
 }

@@ -48,12 +48,17 @@ export const TORCH = {
   nearBurn: 0.25,      // burn rate multiplier near a brazier (before refill kicks in)
   refillRate: 35,      // oil per second while standing by a brazier
   refillRange: 3.4,    // distance to a brazier light that counts as "near"
+  // the light follows the flame bar all the way down, then the torch goes out
   rangeFull: 10,
-  rangeEmpty: 4,
+  rangeEmpty: 2.8,     // just before the last drop of oil
   intensityFull: 3.2,
-  intensityEmpty: 1.2,
-  emberRange: 2.8,     // at 0 oil the torch is just a glowing ember
-  emberIntensity: 0.5,
+  intensityEmpty: 0.35,
+  outTime: 0.6,        // seconds for the flame to die once the oil is gone
+  relightTime: 0.25,
+  // with the torch out, only a faint cold glow lets you make out your own shape
+  darkColor: [0.3, 0.36, 0.55],
+  darkIntensity: 0.3,
+  darkRange: 3.2,
   lowFrac: 0.2,        // warning threshold
   darkInterval: 2.6,   // seconds between "the dark" damage ticks at 0 oil
   darkDamage: 0.5,

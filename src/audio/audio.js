@@ -403,6 +403,13 @@ export function createAudio() {
       return 2.2;
     },
 
+    // Torch going out: a wet hiss and a soft gutter
+    torchOut: (o, t, p) => {
+      noiseBurst(o, t, { type: 'highpass', freq: 2500 * p, freqEnd: 900 * p, a: 0.01, d: 0.55, gain: 0.3 });
+      noiseBurst(o, t, { type: 'lowpass', freq: 300 * p, a: 0.01, d: 0.25, gain: 0.25, brown: true });
+      return 0.6;
+    },
+
     // Pharaoh's Staff: a rising golden chord as the circle is drawn
     ritual: (o, t, p) => {
       [57, 61, 64, 69, 73].forEach((m, i) => fm(o, t + i * 0.12, { freq: mtof(m + 12) * p, ratio: 3, index: 0.6, a: 0.05, d: 1.2, gain: 0.09 }));
@@ -734,7 +741,7 @@ export function createAudio() {
     bossRoar: [1, 0.7, 0.03], bossSummon: [0.9, 0.7, 0], heal: [0.8, 0.5, 0], oilRefill: [0.7, 0.35, 0.05],
     hiss: [0.6, 0.35, 0.1], bark: [0.8, 0.45, 0.08], yowl: [0.7, 0.4, 0.08], stoneCrack: [0.85, 0.5, 0.08],
     torchLow: [0.6, 0.3, 0], uiSelect: [0.6, 0.15, 0], wallGrind: [0.8, 0.4, 0.06], blessing: [0.9, 0.7, 0], oar: [0.6, 0.45, 0.1],
-    ritual: [0.9, 0.7, 0], holyBeam: [1, 0.75, 0],
+    ritual: [0.9, 0.7, 0], holyBeam: [1, 0.75, 0], torchOut: [0.8, 0.4, 0.05],
   };
 
   // ================= voices =================

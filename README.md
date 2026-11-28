@@ -28,8 +28,9 @@ Then open http://localhost:8000.
 | Pause | Esc / P | Start | pause button |
 | Graphics detail (sharp → pixel art → balanced) | V | | |
 
-Your torch burns oil. Stand near a brazier to refill it; if it runs out,
-the dark starts to hurt.
+Your torch burns oil. Its light dims and closes in as the flame bar drops;
+when the oil runs out the torch goes out entirely and the dark starts to
+hurt. Stand near a brazier (or drink an oil flask) to refill and relight it.
 
 Sprinting drains the stamina bar at the bottom of the screen; when it runs
 dry you slow down until it has partly refilled. Clearing a floor restores

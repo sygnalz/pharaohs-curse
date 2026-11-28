@@ -132,6 +132,7 @@ export function createModels(renderer) {
       A.tint = a.tint || null;
       A.bossPhase = a.bossPhase || 0;
       A.coil = typeof a.coil === 'number' ? a.coil : NaN; // cobra: 0 slithering .. 1 coiled
+      A.flame = typeof a.flame === 'number' ? a.flame : 1; // explorer: torch flame size, 0 = out
       return def.emit(worldMatrix, A, outDraws, pool);
     },
     has(name) {

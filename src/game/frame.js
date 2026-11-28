@@ -139,7 +139,7 @@ export function createFrameBuilder() {
     // lights[0]: the player's torch, always first, always shadowed
     if (p && g.screen !== 'title') {
       const L = p.torch;
-      pushLight(L.x, L.y, L.z, theme.torch, Math.max(0.05, L.intensity), L.range, true);
+      pushLight(L.x, L.y, L.z, L.color || theme.torch, Math.max(0.05, L.intensity), L.range, true);
     } else {
       // title screen: a soft light hanging over the camera target so the floor reads
       pushLight(g.camera.x, 3, g.camera.z, theme.torch, 1.6, 12, true);
